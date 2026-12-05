@@ -1,5 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
+
+vi.mock("@tanstack/react-router", async () => {
+  const actual = await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
+  return {
+    ...actual,
+    Link: ({ to, children, ...props }: { to?: string; children?: ReactNode; [key: string]: unknown }) => (
+      <a href={typeof to === "string" ? to : "/"} {...props}>
+        {children}
+      </a>
+    ),
+  };
+});
 import {
   BASELINE_BENCHMARKS,
   COMPETITOR_BENCHMARK_MATRIX,

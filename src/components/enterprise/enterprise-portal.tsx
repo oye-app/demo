@@ -1,6 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
   Building2,
   CalendarCheck2,
@@ -8,10 +11,14 @@ import {
   CheckCircle2,
   Code2,
   Copy,
+  ExternalLink,
   FileCode2,
+  FileText,
+  Globe,
   Lock,
   MoonStar,
   PhoneCall,
+  Scale,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
@@ -63,17 +70,76 @@ const SECURITY_CONTROLS = [
   "5 biomarcadores acústico-temporales longitudinales por voz telefónica sin hardware en casa",
 ];
 
+const TRUST_CENTER_SAFEGUARDS = [
+  {
+    icon: Scale,
+    badge: "RGPD Art. 9 · 17 · 20",
+    title: "Consentimiento especial, supresión y portabilidad",
+    description:
+      "Alta condicionada a consentimiento explícito y revocable (Art. 6 y 9.2.a con registro consent_at, consent_by y consent_version), derecho de supresión/anonimización (Art. 17) y exportación JSON / HL7 FHIR (Art. 20).",
+  },
+  {
+    icon: ShieldCheck,
+    badge: "EU AI Act · Art. 50",
+    title: "Transparencia de agente automatizado",
+    description:
+      "Cada llamada informa al inicio de su naturaleza de voz automatizada. Las puntuaciones UCLA-3, GDS-5 y citas textuales son apoyo orientativo al triaje con supervisión humana obligatoria.",
+  },
+  {
+    icon: AlertTriangle,
+    badge: "Marco MDR · 112 / 024",
+    title: "Alcance preventivo no diagnóstico",
+    description:
+      "No constituye dispositivo médico certificado bajo el Reglamento (UE) 2017/745 (MDR), no diagnostica ni prescribe y deriva urgencias vitales directamente a 112, 061 o 024.",
+  },
+  {
+    icon: Globe,
+    badge: "Residencia UE",
+    title: "Twilio EEA y Supabase eu-west-1",
+    description:
+      "Datos alojados en Supabase (AWS eu-west-1, Irlanda) con cifrado TLS 1.3 en tránsito y AES-256 en reposo, telefonía enrutada por Twilio EEA y aislamiento multi-tenant por org_id y RLS.",
+  },
+  {
+    icon: MoonStar,
+    badge: "Europe/Madrid",
+    title: "Silencio horario 22:00–07:59",
+    description:
+      "Bloqueo automático de llamadas rutinarias y reintentos entre las 22:00 y las 07:59 (Europe/Madrid), junto con separación estricta de cohortes de demostración (is_demo = true).",
+  },
+  {
+    icon: Lock,
+    badge: "HMAC-SHA256 + Anti-SSRF",
+    title: "Integraciones externas verificables",
+    description:
+      "Webhooks salientes firmados con HMAC-SHA256 para auditoría de integridad en destino y validación anti-SSRF que bloquea IPv4/IPv6 privadas, loopback y rangos CGNAT.",
+  },
+];
+
 export function EnterprisePortal() {
   const [copiedFhir, setCopiedFhir] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const sampleFhir = useMemo(() => buildEnterpriseSampleFhirBundle(), []);
   const formattedFhirJson = useMemo(() => JSON.stringify(sampleFhir, null, 2), [sampleFhir]);
 
-  function copySampleFhir() {
-    void navigator.clipboard.writeText(formattedFhirJson).then(() => {
+  async function copySampleFhir() {
+    try {
+      if (!navigator?.clipboard?.writeText) {
+        throw new Error("Clipboard unavailable");
+      }
+      await navigator.clipboard.writeText(formattedFhirJson);
       setCopiedFhir(true);
-      setTimeout(() => setCopiedFhir(false), 2000);
-    });
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedFhir(false), 2000);
+    } catch {
+      toast.error("No se pudo copiar automáticamente");
+    }
   }
 
   return (
@@ -93,22 +159,26 @@ export function EnterprisePortal() {
             </div>
 
             <h1 className="text-3xl font-black tracking-tight text-foreground sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
-              Acompañamiento clínico diario por voz IA y despacho vecinal verificable para toda tu cohorte senior
+              Acompañamiento clínico diario por voz IA y despacho vecinal verificable para toda tu
+              cohorte senior
             </h1>
 
             <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              OYE llama cada día desde voz telefónica natural —sin tablets, relojes ni micrófonos en el dormitorio— filtra automáticamente en verde las llamadas estables, extrae biomarcadores vocales longitudinales y eleva únicamente casos críticos y preventivos a una Torre de Control SLA con cierre humano.
+              OYE llama cada día desde voz telefónica natural —sin tablets, relojes ni micrófonos en
+              el dormitorio— filtra automáticamente en verde las llamadas estables, extrae
+              biomarcadores vocales longitudinales y eleva únicamente casos críticos y preventivos a
+              una Torre de Control SLA con cierre humano.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <a
-                href="/consola"
+              <Link
+                to="/consola"
                 className="inline-flex items-center gap-2 rounded-2xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
               >
                 <Sparkles className="size-4" />
                 Abrir Consola Operativa en Vivo
                 <ArrowRight className="size-4" />
-              </a>
+              </Link>
               <a
                 href="#sandbox-clinico"
                 className="inline-flex items-center gap-2 rounded-2xl border bg-background px-5 py-3 text-sm font-bold text-foreground transition-colors hover:bg-secondary"
@@ -138,19 +208,27 @@ export function EnterprisePortal() {
 
             <dl className="grid grid-cols-2 gap-3 text-xs">
               <div className="rounded-xl border bg-card p-3">
-                <dt className="text-[11px] font-semibold text-muted-foreground">Hardware en casa</dt>
+                <dt className="text-[11px] font-semibold text-muted-foreground">
+                  Hardware en casa
+                </dt>
                 <dd className="mt-0.5 text-lg font-black text-foreground">0 €</dd>
               </div>
               <div className="rounded-xl border bg-card p-3">
-                <dt className="text-[11px] font-semibold text-muted-foreground">Escalado urgente</dt>
+                <dt className="text-[11px] font-semibold text-muted-foreground">
+                  Escalado urgente
+                </dt>
                 <dd className="mt-0.5 text-lg font-black text-primary">&lt; 300 ms</dd>
               </div>
               <div className="rounded-xl border bg-card p-3">
-                <dt className="text-[11px] font-semibold text-muted-foreground">Horario silencio</dt>
+                <dt className="text-[11px] font-semibold text-muted-foreground">
+                  Horario silencio
+                </dt>
                 <dd className="mt-0.5 text-lg font-black text-foreground">22–08 h</dd>
               </div>
               <div className="rounded-xl border bg-card p-3">
-                <dt className="text-[11px] font-semibold text-muted-foreground">Estándar clínico</dt>
+                <dt className="text-[11px] font-semibold text-muted-foreground">
+                  Estándar clínico
+                </dt>
                 <dd className="mt-0.5 text-lg font-black text-foreground">FHIR R4</dd>
               </div>
             </dl>
@@ -161,7 +239,9 @@ export function EnterprisePortal() {
                 Acceso inmediato para equipos evaluadores
               </p>
               <p>
-                Entra en <strong>/consola</strong> y pulsa <em>&ldquo;Entrar como Coordinación ONG (Ana Torres)&rdquo;</em> para auditar triaje SLA, despacho vecinal y FHIR R4 en tiempo real.
+                Entra en <strong>/consola</strong> y pulsa{" "}
+                <em>&ldquo;Entrar como Coordinación ONG (Ana Torres)&rdquo;</em> para auditar triaje
+                SLA, despacho vecinal y FHIR R4 en tiempo real.
               </p>
             </div>
           </aside>
@@ -169,11 +249,17 @@ export function EnterprisePortal() {
       </section>
 
       {/* 4 Engineering & Clinical Trust Pillars */}
-      <section aria-label="Pilares técnicos de confianza" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section
+        aria-label="Pilares técnicos de confianza"
+        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+      >
         {TRUST_PILLARS.map((pillar) => {
           const Icon = pillar.icon;
           return (
-            <article key={pillar.title} className="rounded-2xl border bg-card p-5 shadow-xs space-y-2.5">
+            <article
+              key={pillar.title}
+              className="rounded-2xl border bg-card p-5 shadow-xs space-y-2.5"
+            >
               <div className="flex items-center justify-between gap-2">
                 <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
                   <Icon className="size-4.5" />
@@ -182,7 +268,7 @@ export function EnterprisePortal() {
                   {pillar.badge}
                 </span>
               </div>
-              <h3 className="text-sm font-extrabold text-foreground">{pillar.title}</h3>
+              <h2 className="text-sm font-extrabold text-foreground">{pillar.title}</h2>
               <p className="text-xs leading-relaxed text-muted-foreground">{pillar.description}</p>
             </article>
           );
@@ -208,15 +294,16 @@ export function EnterprisePortal() {
               Prueba el motor clínico GPT-4o en vivo e inspecciona nuestro Bundle HL7 FHIR R4
             </h2>
             <p className="text-xs text-muted-foreground">
-              Edita cualquier transcripción o usa los casos de negación clínica y deterioro oculto para comprobar en tiempo real la extracción de biomarcadores y citas verificadas.
+              Edita cualquier transcripción o usa los casos de negación clínica y deterioro oculto
+              para comprobar en tiempo real la extracción de biomarcadores y citas verificadas.
             </p>
           </div>
-          <a
-            href="/consola"
+          <Link
+            to="/consola"
             className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/8 px-3.5 py-2 text-xs font-extrabold text-primary hover:bg-primary/15"
           >
             Abrir Consola Completa →
-          </a>
+          </Link>
         </div>
 
         <div className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
@@ -237,14 +324,24 @@ export function EnterprisePortal() {
                   onClick={copySampleFhir}
                   className="inline-flex items-center gap-1 rounded-lg border bg-card px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-secondary cursor-pointer"
                 >
-                  {copiedFhir ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+                  {copiedFhir ? (
+                    <Check className="size-3 text-emerald-600" />
+                  ) : (
+                    <Copy className="size-3" />
+                  )}
                   {copiedFhir ? "JSON copiado" : "Copiar JSON"}
                 </button>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Incluye observaciones codificadas <code>LOINC 106418-7</code> (UCLA-3) y <code>48545-8</code> (GDS-5) listas para historia clínica electrónica o webhook HMAC.
+                Incluye observaciones codificadas <code>LOINC 106418-7</code> (UCLA-3) y{" "}
+                <code>48545-8</code> (GDS-5) listas para historia clínica electrónica o webhook
+                HMAC.
               </p>
-              <pre className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100">
+              <pre
+                tabIndex={0}
+                aria-label="Ejemplo JSON de Bundle HL7 FHIR R4"
+                className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 {formattedFhirJson}
               </pre>
             </div>
@@ -277,11 +374,16 @@ export function EnterprisePortal() {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold text-primary">
             Comparativa de Mercado 2026
           </span>
-          <h2 id="comparativa-heading" className="text-2xl font-black tracking-tight text-foreground">
+          <h2
+            id="comparativa-heading"
+            className="text-2xl font-black tracking-tight text-foreground"
+          >
             Por qué OYE supera a teleasistencia clásica, wearables, tablets y monitorización pasiva
           </h2>
           <p className="text-xs text-muted-foreground">
-            Combinación única: accesibilidad telefónica 100% universal (0 € hardware), IA conversacional auditable con biomarcadores, escalado urgente en milisegundos y cierre humano vecinal con SLA.
+            Combinación única: accesibilidad telefónica 100% universal (0 € hardware), IA
+            conversacional auditable con biomarcadores, escalado urgente en milisegundos y cierre
+            humano vecinal con SLA.
           </p>
         </div>
 
@@ -315,6 +417,101 @@ export function EnterprisePortal() {
         </div>
       </section>
 
+      {/* Trust Center & Cumplimiento Normativo */}
+      <section
+        id="trust-center"
+        aria-labelledby="trust-center-heading"
+        className="rounded-3xl border bg-card p-6 shadow-sm space-y-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5 max-w-3xl">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold text-primary">
+              <ShieldCheck className="size-3.5" aria-hidden="true" />
+              Trust Center & Cumplimiento Normativo
+            </span>
+            <h2
+              id="trust-center-heading"
+              className="text-2xl font-black tracking-tight text-foreground"
+            >
+              Salvaguardas RGPD, transparencia EU AI Act y residencia de datos en la UE
+            </h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Controles jurídicos, clínicos y de seguridad de la información verificables
+              directamente para equipos de Protección de Datos (DPO), CISO, contratación pública y
+              auditoría asistencial.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <a
+              href="/api/health"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Activity className="size-3.5" aria-hidden="true" />
+              Comprobar /api/health
+              <ExternalLink className="size-3" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {TRUST_CENTER_SAFEGUARDS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <article
+                key={item.title}
+                className="rounded-2xl border bg-background p-4 space-y-2.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid size-8 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </span>
+                  <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                    {item.badge}
+                  </span>
+                </div>
+                <h3 className="text-sm font-extrabold text-foreground">{item.title}</h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">{item.description}</p>
+              </article>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-secondary/25 px-4 py-3 text-xs">
+          <p className="text-muted-foreground">
+            Documentación normativa pública y verificación de disponibilidad en tiempo real:
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5 font-bold">
+            <Link
+              to="/privacidad"
+              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <FileText className="size-3.5 text-primary" aria-hidden="true" />
+              Privacidad y RGPD (/privacidad)
+            </Link>
+            <Link
+              to="/terminos"
+              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Scale className="size-3.5 text-primary" aria-hidden="true" />
+              Términos y Marco MDR (/terminos)
+            </Link>
+            <a
+              href="/api/health"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            >
+              <Activity className="size-3.5" aria-hidden="true" />
+              Endpoint /api/health
+              <ExternalLink className="size-3" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      </section>
+
       {/* 30-Day Pilot Blueprint */}
       <section
         id="piloto-30d"
@@ -332,13 +529,13 @@ export function EnterprisePortal() {
             </h2>
           </div>
 
-          <a
-            href="/consola"
+          <Link
+            to="/consola"
             className="inline-flex items-center gap-2 rounded-2xl bg-foreground px-5 py-3 text-xs font-extrabold text-background hover:opacity-90"
           >
             Evaluar Consola Desktop ahora
             <ArrowRight className="size-4" />
-          </a>
+          </Link>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

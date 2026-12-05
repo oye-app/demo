@@ -70,6 +70,116 @@ function formatDuration(sec?: number | null): string | null {
   return `${mins} min ${rem} s`;
 }
 
+function getMadridHour(iso?: string | null): number | null {
+  if (!iso) return null;
+  try {
+    const dt = new Date(iso);
+    if (Number.isNaN(dt.getTime())) return null;
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      hour: "2-digit",
+      hour12: false,
+      timeZone: "Europe/Madrid",
+    }).formatToParts(dt);
+    const h = Number(parts.find((p) => p.type === "hour")?.value);
+    return Number.isFinite(h) ? h : null;
+  } catch {
+    return null;
+  }
+}
+
+function getCallValidityInfo(callValidity?: string | null) {
+  if (callValidity === "voicemail_or_incomplete") {
+    return {
+      label: "Buzón / sin respuesta verbal — no válido como Verde",
+      cls: "border-warning/50 bg-warning/20 text-warning-foreground",
+      isInvalid: true,
+    };
+  }
+  if (callValidity === "third_party_blocked") {
+    return {
+      label: "Atendido por tercero — no válido como Verde",
+      cls: "border-destructive/40 bg-destructive/15 text-destructive",
+      isInvalid: true,
+    };
+  }
+  if (callValidity === "verified_human") {
+    return {
+      label: "Voz humana verificada",
+      cls: "border-success/30 bg-success/15 text-success",
+      isInvalid: false,
+    };
+  }
+  return null;
+}
+
+function SafetyEmergencyBanner({
+  keyContact,
+}: {
+  keyContact?: { name?: string | null; phone?: string | null } | string | null | undefined;
+}) {
+  const contactName =
+    typeof keyContact === "string"
+      ? keyContact.trim()
+      : keyContact?.name?.trim() || "";
+  const rawPhone =
+    typeof keyContact === "object" && keyContact !== null ? keyContact.phone?.trim() || "" : "";
+  const cleanPhone = rawPhone.replace(/[^\d+]/g, "");
+
+  return (
+    <div
+      role="alert"
+      className="rounded-2xl border-2 border-destructive bg-destructive/15 p-3.5 text-xs text-foreground"
+    >
+      <div className="flex items-start gap-2.5">
+        <ShieldAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="font-black uppercase tracking-wide text-destructive">
+            Protocolo de seguridad prioritaria · Escalado inmediato
+          </p>
+          <p className="leading-snug text-foreground">
+            Aviso orientativo de acompañamiento (no constituye diagnóstico médico). Ante riesgo vital, caída o crisis emocional, contacta de inmediato con emergencias o con la persona con llave:
+          </p>
+          <div className="flex flex-wrap gap-2 pt-0.5">
+            <a
+              href="tel:112"
+              className="inline-flex items-center gap-1 rounded-xl bg-destructive px-2.5 py-1.5 font-extrabold text-destructive-foreground shadow-xs hover:bg-destructive/90"
+            >
+              <PhoneCall className="size-3.5" />
+              112 · Emergencias
+            </a>
+            <a
+              href="tel:024"
+              className="inline-flex items-center gap-1 rounded-xl border border-destructive bg-background px-2.5 py-1.5 font-extrabold text-destructive hover:bg-destructive/10"
+            >
+              <PhoneCall className="size-3.5" />
+              024 · Conducta suicida
+            </a>
+            {contactName && cleanPhone ? (
+              <a
+                href={`tel:${cleanPhone}`}
+                className="inline-flex items-center gap-1 rounded-xl bg-primary px-2.5 py-1.5 font-bold text-primary-foreground hover:bg-primary/90"
+              >
+                <KeyRound className="size-3.5" />
+                Llave: {contactName}
+              </a>
+            ) : contactName ? (
+              <span className="inline-flex items-center gap-1 rounded-xl border border-border bg-background/90 px-2.5 py-1.5 font-bold text-foreground">
+                <KeyRound className="size-3.5 text-primary" />
+                Contacto con llave: {contactName}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-xl border border-border bg-background/90 px-2.5 py-1.5 font-semibold text-muted-foreground">
+                <KeyRound className="size-3.5 text-primary" />
+                O contacto con llave
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function SituationReportCard({
   log,
   showExecutiveOnly = false,
@@ -77,6 +187,11 @@ export function SituationReportCard({
   onRetryCall,
 }: SituationReportProps) {
   const { status, nivel_alerta, report, duracion_seg } = log;
+  const [nowMs, setNowMs] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
 
   // 1. Status: in-progress or non-completed states
   if (status === "llamando") {
@@ -112,7 +227,7 @@ export function SituationReportCard({
 
   if (status === "urgencia_en_curso") {
     return (
-      <div className="rounded-3xl border-2 border-destructive bg-destructive/15 p-5 shadow-card">
+      <div className="space-y-3 rounded-3xl border-2 border-destructive bg-destructive/15 p-5 shadow-card">
         <div className="flex items-start gap-3">
           <ShieldAlert className="size-8 shrink-0 text-destructive animate-pulse" />
           <div>
@@ -123,11 +238,9 @@ export function SituationReportCard({
             <p className="mt-1 text-sm font-semibold text-foreground">
               { log.motivo || "Se ha detectado una situación urgente. El protocolo «Voy yo» ha sido activado y se ha notificado al contacto de confianza." }
             </p>
-            <p className="mt-2 rounded-xl bg-destructive/15 px-3 py-2 text-xs font-bold text-destructive">
-              Si hay riesgo vital o sanitario inmediato, llame al 112 (o al 024 en crisis emocional).
-            </p>
           </div>
         </div>
+        <SafetyEmergencyBanner keyContact={keyContact} />
       </div>
     );
   }
@@ -150,7 +263,11 @@ export function SituationReportCard({
 
   if (status === "no_contesta") {
     const cleanPhone = keyContact?.phone?.replace(/[^\d+]/g, "") || "";
-    const elapsedMin = Math.max(0, Math.round((Date.now() - new Date(log.created_at).getTime()) / 60000));
+    const createdMs = new Date(log.created_at).getTime();
+    const elapsedMin =
+      nowMs !== null && Number.isFinite(createdMs)
+        ? Math.max(0, Math.round((nowMs - createdMs) / 60000))
+        : 0;
     const retryInMin = Math.max(0, RETRY_MIN - elapsedMin);
 
     return (
@@ -249,6 +366,12 @@ export function SituationReportCard({
   const topBadges = report?.top_badges ?? ["Medicación al día", "Buen descanso", "Orientada y fluida"];
   const bottomTags = report?.bottom_tags ?? report?.senales_detectadas ?? [];
   const durationLabel = formatDuration(duracion_seg);
+  const callValidity = report?.call_validity || report?.auditoria_veracidad?.call_validity;
+  const validityInfo = getCallValidityInfo(callValidity);
+  const evalIso = report?.timestamp_evaluacion || log.llamada_inicio || log.created_at;
+  const madridHour = getMadridHour(evalIso);
+  const isQuietHours = madridHour !== null && (madridHour >= 22 || madridHour < 8);
+  const hasVerifiedTimestamps = Boolean(report?.auditoria_veracidad?.has_timestamps);
 
   const alertBadgeClass =
     alertLevel === "ROJO"
@@ -266,18 +389,59 @@ export function SituationReportCard({
             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-black uppercase ${alertBadgeClass}`}>
               Semáforo {alertLevel}
             </span>
+            {validityInfo && (
+              <span
+                title={report?.validity_reason || undefined}
+                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${validityInfo.cls}`}
+              >
+                {validityInfo.isInvalid ? (
+                  <AlertTriangle className="size-3 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="size-3 shrink-0" />
+                )}
+                {validityInfo.label}
+              </span>
+            )}
             {durationLabel && (
               <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-bold text-foreground">
                 <Clock className="size-3 text-primary" /> {durationLabel}
               </span>
             )}
-            <span className="text-xs font-semibold text-muted-foreground">
-              {new Date(report?.timestamp_evaluacion || log.created_at).toLocaleDateString("es-ES", {
-                day: "numeric",
-                month: "short",
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+            <span className="inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+              {(() => {
+                const parsedEval = new Date(evalIso);
+                return Number.isNaN(parsedEval.getTime())
+                  ? "Fecha por confirmar"
+                  : parsedEval.toLocaleDateString("es-ES", {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      timeZone: "Europe/Madrid",
+                    });
+              })()}
+              {hasVerifiedTimestamps && (
+                <span
+                  aria-label="Marcas temporales por turno verificadas"
+                  className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800"
+                >
+                  ✓ hora verificada
+                </span>
+              )}
+              {madridHour !== null && (
+                <span
+                  aria-label={
+                    isQuietHours
+                      ? "Registro en horario de silencio nocturno (22:00–08:00 Europe/Madrid)"
+                      : "Dentro de franja horaria permitida (08:00–22:00 Europe/Madrid)"
+                  }
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                    isQuietHours ? "bg-warning/15 text-warning-foreground" : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {isQuietHours ? "Horario silencio 22–08h" : "Franja 08–22h"}
+                </span>
+              )}
             </span>
           </div>
           <h2 className="mt-2 text-xl font-extrabold leading-snug text-foreground">{headline}</h2>
@@ -287,6 +451,17 @@ export function SituationReportCard({
           <p className="mt-1 text-[10px] font-bold uppercase text-primary/80">{globalPct}% Bienestar</p>
         </div>
       </div>
+
+      {/* High-contrast Emergency Escalation Banner when ROJO */}
+      {alertLevel === "ROJO" && (
+        <SafetyEmergencyBanner
+          keyContact={
+            keyContact?.name
+              ? keyContact
+              : report?.prescripcion_y_derivacion_humana?.contacto_con_llave
+          }
+        />
+      )}
 
       {/* Badges & Signals */}
       {(topBadges.length > 0 || bottomTags.length > 0) && (

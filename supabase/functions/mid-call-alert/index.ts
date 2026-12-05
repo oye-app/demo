@@ -72,6 +72,67 @@ async function signWebhookPayload(payload: string, secret: string): Promise<stri
   return "sha256=" + Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function redactPlatformEmergencyUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    return `${parsed.origin}/[platform-emergency-hook]`.slice(0, 400);
+  } catch {
+    return "[platform-emergency-hook]";
+  }
+}
+
+async function deliverAndAuditEmergencyWebhook(params: {
+  sb: ReturnType<typeof createClient>;
+  emergencyHook: string;
+  hookBody: string;
+  hookHeaders: Record<string, string>;
+  orgId: string | null;
+  signaturePrefix: string;
+}): Promise<void> {
+  const hookStart = Date.now();
+  const targetUrl = redactPlatformEmergencyUrl(params.emergencyHook);
+  let ok = false;
+  let statusCode: number | null = null;
+  let errorMessage = "";
+
+  try {
+    const res = await fetch(params.emergencyHook, {
+      method: "POST",
+      signal: AbortSignal.timeout(5000),
+      headers: params.hookHeaders,
+      body: params.hookBody,
+    });
+    statusCode = res.status;
+    ok = res.ok;
+    if (!res.ok) {
+      errorMessage = `HTTP ${res.status} ${res.statusText || ""}`.trim().slice(0, 300);
+    }
+  } catch (hookErr) {
+    console.error("[mid-call-alert] Emergency webhook delivery failed:", hookErr);
+    errorMessage = (hookErr instanceof Error ? hookErr.message : "Emergency webhook delivery failed").slice(0, 300);
+  }
+
+  const latencyMs = Math.max(0, Date.now() - hookStart);
+  try {
+    const { error: auditErr } = await params.sb.from("webhook_deliveries").insert({
+      org_id: params.orgId,
+      is_demo: false,
+      event_type: "oye.mid_call_emergency",
+      target_url: targetUrl,
+      status_code: statusCode,
+      latency_ms: latencyMs,
+      ok,
+      error_message: errorMessage,
+      signature_prefix: params.signaturePrefix.slice(0, 18),
+    });
+    if (auditErr) {
+      console.error("[mid-call-alert] webhook_deliveries insert failed:", auditErr);
+    }
+  } catch (auditEx) {
+    console.error("[mid-call-alert] webhook_deliveries insert exception:", auditEx);
+  }
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -196,6 +257,8 @@ Deno.serve(async (req: Request) => {
           .from("seniors")
           .select("id, name, neighborhood, is_demo, org_id")
           .eq("id", rawPersonId)
+          .eq("active", true)
+          .is("consent_revoked_at", null)
           .maybeSingle();
         if (data) senior = data;
       } else if (rawPhone) {
@@ -205,6 +268,7 @@ Deno.serve(async (req: Request) => {
             .from("seniors")
             .select("id, name, neighborhood, is_demo, org_id")
             .eq("active", true)
+            .is("consent_revoked_at", null)
             .ilike("phone", `%${suffix9}%`);
           if (userOperatorId) {
             q = q.eq("is_demo", demoOnly);
@@ -331,14 +395,22 @@ Deno.serve(async (req: Request) => {
         if (signingSecret) {
           hookHeaders["X-OYE-Signature"] = await signWebhookPayload(hookBody, signingSecret);
         }
-        void fetch(emergencyHook, {
-          method: "POST",
-          signal: AbortSignal.timeout(5000),
-          headers: hookHeaders,
-          body: hookBody,
-        }).catch((hookErr) => {
-          console.error("[mid-call-alert] Emergency webhook delivery failed:", hookErr);
+        const deliveryTask = deliverAndAuditEmergencyWebhook({
+          sb,
+          emergencyHook,
+          hookBody,
+          hookHeaders,
+          orgId: senior.org_id,
+          signaturePrefix: (hookHeaders["X-OYE-Signature"] || "").slice(0, 18),
         });
+        const edgeRuntime = (
+          globalThis as { EdgeRuntime?: { waitUntil?: (promise: Promise<unknown>) => void } }
+        ).EdgeRuntime;
+        if (typeof edgeRuntime?.waitUntil === "function") {
+          edgeRuntime.waitUntil(deliveryTask);
+        } else {
+          void deliveryTask;
+        }
       }
     }
 

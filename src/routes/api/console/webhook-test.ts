@@ -1,15 +1,54 @@
 import dns from "node:dns/promises";
 import https from "node:https";
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
 import { isPrivateOrReservedIp, signPayloadHmacSha256, validateWebhookTargetUrl } from "@/lib/console";
+
+const WEBHOOK_EVENT_TYPES = [
+  "oye.test.ping",
+  "oye.triage.completed",
+  "oye.mid_call_emergency",
+  "oye.fhir.bundle",
+] as const;
 
 const bodySchema = z.object({
   targetUrl: z.string().trim().url(),
   payload: z.unknown(),
   secret: z.string().trim().min(4).max(128).optional().default("oye-b2b-sandbox-key"),
+  event_type: z.enum(WEBHOOK_EVENT_TYPES).optional().default("oye.test.ping"),
 });
+
+async function recordWebhookDeliveryAudit(
+  userClient: SupabaseClient<Database>,
+  params: {
+    eventType: string;
+    targetUrl: string;
+    statusCode?: number;
+    latencyMs: number;
+    ok: boolean;
+    errorMessage?: string;
+    signaturePrefix: string;
+  }
+): Promise<void> {
+  try {
+    const { error } = await userClient.rpc("console_record_webhook_delivery", {
+      _event_type: params.eventType,
+      _target_url: params.targetUrl,
+      ...(typeof params.statusCode === "number" ? { _status_code: params.statusCode } : {}),
+      _latency_ms: Math.max(0, Math.round(params.latencyMs)),
+      _ok: params.ok,
+      _error_message: (params.errorMessage ?? "").slice(0, 300),
+      _signature_prefix: params.signaturePrefix.slice(0, 18),
+    });
+    if (error) {
+      console.warn("[api/console/webhook-test] Audit RPC failed:", error.message);
+    }
+  } catch (err) {
+    console.warn("[api/console/webhook-test] Audit RPC exception:", err);
+  }
+}
 
 function pinnedHttpsPost(opts: {
   url: URL;
@@ -33,8 +72,15 @@ function pinnedHttpsPost(opts: {
         },
         timeout: 5000,
         // Pin the DNS-validated IP address directly on the TCP socket (prevents DNS rebinding TOCTOU)
-        lookup: (_hostname, _options, cb) => {
-          cb(null, opts.pinnedIp, opts.pinnedFamily === 6 ? 6 : 4);
+        lookup: (_hostname, options, cb) => {
+          const family = opts.pinnedFamily === 6 ? 6 : 4;
+          if (options && typeof options === "object" && "all" in options && options.all) {
+            (cb as unknown as (err: null, addresses: Array<{ address: string; family: number }>) => void)(null, [
+              { address: opts.pinnedIp, family },
+            ]);
+          } else {
+            cb(null, opts.pinnedIp, family);
+          }
         },
       },
       (res) => {
@@ -87,7 +133,7 @@ export const Route = createFileRoute("/api/console/webhook-test")({
           process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
           "sb_publishable_EOAC2YZxklma9wEymgtgog_1s4PGOGv";
 
-        const sb = createClient(supabaseUrl, publishableKey, {
+        const sb = createClient<Database>(supabaseUrl, publishableKey, {
           global: {
             headers: {
               apikey: publishableKey,
@@ -140,12 +186,24 @@ export const Route = createFileRoute("/api/console/webhook-test")({
 
         const timestamp = String(Math.floor(Date.now() / 1000));
         const signature = await signPayloadHmacSha256(bodyText, parsed.data.secret);
+        const targetOriginPath = check.url.origin + check.url.pathname;
+        const eventType = parsed.data.event_type;
 
         // Short-circuit public demo accounts BEFORE performing outbound DNS lookup or TCP connection
         if (isDemoScope) {
+          await recordWebhookDeliveryAudit(sb, {
+            eventType,
+            targetUrl: targetOriginPath,
+            statusCode: 200,
+            latencyMs: 12,
+            ok: true,
+            errorMessage: "",
+            signaturePrefix: signature.slice(0, 18),
+          });
           return Response.json({
             ok: true,
             simulated: true,
+            event_type: eventType,
             status: 200,
             statusText: "Demo Sandbox Simulated OK",
             latencyMs: 12,
@@ -187,8 +245,19 @@ export const Route = createFileRoute("/api/console/webhook-test")({
             },
           });
           const latencyMs = Date.now() - t0;
+          const ok = upstream.status >= 200 && upstream.status < 300;
+          await recordWebhookDeliveryAudit(sb, {
+            eventType,
+            targetUrl: targetOriginPath,
+            statusCode: upstream.status,
+            latencyMs,
+            ok,
+            errorMessage: ok ? "" : upstream.statusText || `HTTP ${upstream.status}`,
+            signaturePrefix: signature.slice(0, 18),
+          });
           return Response.json({
-            ok: upstream.status >= 200 && upstream.status < 300,
+            ok,
+            event_type: eventType,
             status: upstream.status,
             statusText: upstream.statusText,
             latencyMs,
@@ -196,11 +265,24 @@ export const Route = createFileRoute("/api/console/webhook-test")({
             timestamp,
             responsePreview: upstream.body,
           });
-        } catch {
+        } catch (err) {
+          const latencyMs = Date.now() - t0;
+          const errorMessage =
+            err instanceof Error && err.message === "Webhook timeout (5s)"
+              ? "Webhook timeout (5s)"
+              : "Error de red al conectar con el webhook destino";
+          await recordWebhookDeliveryAudit(sb, {
+            eventType,
+            targetUrl: targetOriginPath,
+            latencyMs,
+            ok: false,
+            errorMessage,
+            signaturePrefix: signature.slice(0, 18),
+          });
           return Response.json(
             {
               error: "Error de red al conectar con el webhook destino",
-              latencyMs: Date.now() - t0,
+              latencyMs,
               signature,
             },
             { status: 502 }

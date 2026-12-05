@@ -19,6 +19,7 @@ import {
   HandHeart,
   Keyboard,
   KeyRound,
+  Loader2,
   LogOut,
   MapPin,
   PauseCircle,
@@ -28,7 +29,9 @@ import {
   PlayCircle,
   Plus,
   Printer,
+  RefreshCw,
   Search,
+  Send,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -62,6 +65,7 @@ import { useDeviceMode } from "@/lib/device-mode";
 import { DeviceModeBadge } from "@/components/device-mode-badge";
 import {
   buildConsoleCsvExport,
+  buildNativeTriagePayload,
   classifyUrgencyTier,
   computeDistrictCoverage,
   computePredictiveRiskRadar,
@@ -75,6 +79,8 @@ import {
   useConsoleVolunteers,
   useIsConsoleOperator,
   useSeniorDossier,
+  useWebhookDeliveries,
+  validateWebhookTargetUrl,
   type ConsoleCensusRow,
   type ConsoleVolunteerRow,
   type UrgencyTier,
@@ -164,30 +170,35 @@ function ConsoleSignInScreen({
     e.preventDefault();
     setBusy(true);
     setMsg(null);
-    const res =
-      mode === "in"
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({
-            email,
-            password,
-            options: { emailRedirectTo: `${window.location.origin}/consola` },
-          });
-    setBusy(false);
-    if (res.error) {
-      setMsg({
-        ok: false,
-        text: mode === "in" ? "Correo o contraseña incorrectos." : "No se pudo crear la cuenta.",
-      });
-      return;
+    try {
+      const res =
+        mode === "in"
+          ? await supabase.auth.signInWithPassword({ email, password })
+          : await supabase.auth.signUp({
+              email,
+              password,
+              options: { emailRedirectTo: `${window.location.origin}/consola` },
+            });
+      if (res.error) {
+        setMsg({
+          ok: false,
+          text: mode === "in" ? "Correo o contraseña incorrectos." : "No se pudo crear la cuenta.",
+        });
+        return;
+      }
+      if (mode === "up" && !res.data.session) {
+        setMsg({
+          ok: true,
+          text: "Hemos enviado un correo de confirmación. Ábrelo y recarga /consola.",
+        });
+        return;
+      }
+      await qc.invalidateQueries();
+    } catch {
+      setMsg({ ok: false, text: "No se pudo completar el acceso. Inténtalo de nuevo." });
+    } finally {
+      setBusy(false);
     }
-    if (mode === "up" && !res.data.session) {
-      setMsg({
-        ok: true,
-        text: "Hemos enviado un correo de confirmación. Ábrelo y recarga /consola.",
-      });
-      return;
-    }
-    await qc.invalidateQueries();
   }
 
   async function socialGoogle() {
@@ -227,7 +238,7 @@ function ConsoleSignInScreen({
         </div>
       </header>
 
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-6 py-10 lg:grid-cols-[1.15fr_430px]">
+      <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-6 py-10 focus:outline-none lg:grid-cols-[1.15fr_430px]">
         {/* Enterprise Pitch Column */}
         <section className="space-y-6">
           <div className="space-y-3">
@@ -418,7 +429,7 @@ function ConsoleWorkspace({
   const qc = useQueryClient();
   const { isMobile } = useDeviceMode();
   const { data: isOperator, isPending: checkingAccess } = useIsConsoleOperator();
-  const { data: census = [], isPending: loadingCensus } = useConsoleCensus(!!isOperator);
+  const { data: census = [], isPending: loadingCensus, isError: censusError, refetch: refetchCensus } = useConsoleCensus(!!isOperator);
   const { data: volunteers = [] } = useConsoleVolunteers(!!isOperator);
   const { data: summary = null } = useConsoleCohortSummary(!!isOperator);
   const { data: qaMetrics = null } = useConsoleQaMetrics(!!isOperator);
@@ -443,6 +454,7 @@ function ConsoleWorkspace({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (importOpen || document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName ?? "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
@@ -462,7 +474,7 @@ function ConsoleWorkspace({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [importOpen]);
 
   useEffect(() => {
     if (census.length === 0) return;
@@ -655,6 +667,7 @@ function ConsoleWorkspace({
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={active ? "page" : undefined}
                   onClick={() => setTab(item.id)}
                   className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition-colors ${
                     active
@@ -691,14 +704,14 @@ function ConsoleWorkspace({
                 <span className="font-black">{counts.critical}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 font-semibold text-warning">
-                  <span className="size-2 rounded-full bg-warning" /> Preventivos
+                <span className="flex items-center gap-1.5 font-semibold text-warning-foreground">
+                  <span className="size-2 rounded-full bg-warning" aria-hidden="true" /> Preventivos
                 </span>
                 <span className="font-black">{counts.preventive}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 font-semibold text-success">
-                  <span className="size-2 rounded-full bg-success" /> Filtrado Verde IA
+                <span className="flex items-center gap-1.5 font-semibold text-emerald-800">
+                  <span className="size-2 rounded-full bg-success" aria-hidden="true" /> Filtrado Verde IA
                 </span>
                 <span className="font-black">{counts.green}</span>
               </div>
@@ -723,7 +736,20 @@ function ConsoleWorkspace({
         </aside>
 
         {/* Main Workspace */}
-        <main className="min-w-0 flex-1 space-y-4">
+        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 space-y-4 focus:outline-none">
+          <h1 className="sr-only">Consola de Coordinación OYE</h1>
+          {censusError && (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive">
+              <span>No se pudo cargar el censo operativo desde el servidor.</span>
+              <button
+                type="button"
+                onClick={() => void refetchCensus()}
+                className="rounded-xl border border-destructive/30 bg-card px-3 py-1 font-bold text-foreground hover:bg-secondary"
+              >
+                Reintentar
+              </button>
+            </div>
+          )}
           {showDemoGuide && (
             <section
               aria-label="Guía rápida de evaluación desktop B2B"
@@ -806,6 +832,7 @@ function ConsoleWorkspace({
             <div className="space-y-6">
               <AnalyticsPanel census={census} volunteers={volunteers} summary={summary} qaMetrics={qaMetrics} />
               <FhirViewerCard census={census} />
+              <WebhookAuditDispatchCard census={census} />
             </div>
           )}
         </main>
@@ -863,6 +890,7 @@ function TriageCommandView({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName ?? "";
       if (e.key === "Escape" && target === searchInputRef.current) {
@@ -877,7 +905,10 @@ function TriageCommandView({
         return;
       }
 
-      if ((e.key === "j" || e.key === "k" || e.key === "ArrowDown" || e.key === "ArrowUp") && filtered.length > 0) {
+      const isArrow = e.key === "ArrowDown" || e.key === "ArrowUp";
+      if (isArrow && !target?.closest("[data-console-queue]")) return;
+
+      if ((e.key === "j" || e.key === "k" || isArrow) && filtered.length > 0) {
         e.preventDefault();
         const currentIdx = filtered.findIndex((r) => r.senior_id === selected?.senior_id);
         const delta = e.key === "j" || e.key === "ArrowDown" ? 1 : -1;
@@ -930,6 +961,7 @@ function TriageCommandView({
             <button
               key={k}
               type="button"
+              aria-pressed={queueFilter === k}
               onClick={() => setQueueFilter(k)}
               className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
                 queueFilter === k ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground hover:bg-secondary/80"
@@ -943,7 +975,7 @@ function TriageCommandView({
 
       <div className="grid gap-4 lg:grid-cols-[350px_1fr] xl:grid-cols-[390px_1fr]">
         {/* Left Queue */}
-        <section className="flex flex-col overflow-hidden rounded-3xl border bg-card shadow-sm print:hidden">
+        <section data-console-queue="true" className="flex flex-col overflow-hidden rounded-3xl border bg-card shadow-sm print:hidden">
           <div className="border-b p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
@@ -1119,7 +1151,7 @@ function SeniorCommandDetail({
                 </span>
                 {senior.birthday && <span>· Cumpleaños: {senior.birthday}</span>}
                 {senior.phone && (
-                  <a href={`tel:${senior.phone}`} className="inline-flex items-center gap-1 font-bold text-primary hover:underline">
+                  <a href={`tel:${senior.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-bold text-primary hover:underline">
                     <Phone className="size-3.5" /> {senior.phone}
                   </a>
                 )}
@@ -1200,7 +1232,7 @@ function SeniorCommandDetail({
               {senior.key_contact_phone && (
                 <>
                   {" · "}
-                  <a href={`tel:${senior.key_contact_phone}`} className="font-bold text-primary underline">
+                  <a href={`tel:${senior.key_contact_phone.replace(/[^\d+]/g, "")}`} className="font-bold text-primary underline">
                     {senior.key_contact_phone}
                   </a>
                 </>
@@ -1226,7 +1258,7 @@ function SeniorCommandDetail({
             </span>
             {senior.key_contact_phone && (
               <a
-                href={`tel:${senior.key_contact_phone}`}
+                href={`tel:${senior.key_contact_phone.replace(/[^\d+]/g, "")}`}
                 className="rounded-lg bg-card px-2.5 py-1 text-[11px] font-extrabold text-primary shadow-xs hover:underline"
               >
                 Llamar a {senior.key_contact_name || "llave"} ahora
@@ -1628,7 +1660,7 @@ function VolunteersNetworkView({
                       <td className="px-4 py-2.5">
                         <p className="font-bold text-foreground">{v.name}</p>
                         {v.phone && (
-                          <a href={`tel:${v.phone}`} className="font-mono text-[11px] text-primary hover:underline">
+                          <a href={`tel:${v.phone.replace(/[^\d+]/g, "")}`} className="font-mono text-[11px] text-primary hover:underline">
                             {v.phone}
                           </a>
                         )}
@@ -1762,6 +1794,7 @@ function VolunteersNetworkView({
           <input
             type="text"
             required
+            aria-label="Nombre del recurso comunitario"
             value={resName}
             onChange={(e) => setResName(e.target.value)}
             placeholder="Ej. Centro Cultural Vallehermoso"
@@ -1769,6 +1802,7 @@ function VolunteersNetworkView({
           />
           <input
             type="text"
+            aria-label="Horario del recurso comunitario"
             value={resSchedule}
             onChange={(e) => setResSchedule(e.target.value)}
             placeholder="Horario (ej. Martes 17:00 h)"
@@ -1776,6 +1810,7 @@ function VolunteersNetworkView({
           />
           <textarea
             rows={2}
+            aria-label="Descripción o contacto de referencia del recurso"
             value={resDesc}
             onChange={(e) => setResDesc(e.target.value)}
             placeholder="Actividad o contacto de referencia…"
@@ -1791,5 +1826,344 @@ function VolunteersNetworkView({
         </form>
       </div>
     </div>
+  );
+}
+
+type WebhookPreset = "oye.test.ping" | "oye.triage.completed" | "oye.mid_call_emergency";
+
+function buildWebhookPresetPayload(preset: WebhookPreset, senior: ConsoleCensusRow | null) {
+  if (preset === "oye.triage.completed") {
+    if (senior) return buildNativeTriagePayload(senior);
+    return {
+      event: "oye.triage.completed",
+      timestamp: new Date().toISOString(),
+      triage: { nivel_alerta: "VERDE", global_pct: 88 },
+    };
+  }
+  if (preset === "oye.mid_call_emergency") {
+    return {
+      event: "oye.mid_call_emergency",
+      timestamp: new Date().toISOString(),
+      senior_id: senior?.senior_id ?? "00000000-0000-0000-0000-000000000000",
+      senior_name: senior?.name ?? "Cohorte Demo",
+      category: "caida",
+      summary: "Prueba de alerta intra-llamada urgente (<300ms).",
+      key_contact_name: senior?.key_contact_name || "Persona con llave",
+    };
+  }
+  return {
+    event: "oye.test.ping",
+    timestamp: new Date().toISOString(),
+    source: "oye-console",
+    message: "Ping de conectividad B2B firmado HMAC-SHA256",
+  };
+}
+
+function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
+  const qc = useQueryClient();
+  const {
+    data: deliveries = [],
+    isPending: loadingDeliveries,
+    isError: deliveriesError,
+    isFetching: refreshingDeliveries,
+    refetch,
+  } = useWebhookDeliveries(15);
+
+  const [eventPreset, setEventPreset] = useState<WebhookPreset>("oye.test.ping");
+  const [selectedSeniorId, setSelectedSeniorId] = useState(census[0]?.senior_id ?? "");
+  const [targetUrl, setTargetUrl] = useState("");
+  const [webhookSecret, setWebhookSecret] = useState("oye-b2b-sandbox-key");
+  const [dispatching, setDispatching] = useState(false);
+  const [lastResult, setLastResult] = useState<{
+    ok: boolean;
+    status: number;
+    latencyMs: number;
+    simulated?: boolean;
+    preview?: string;
+    error?: string;
+  } | null>(null);
+
+  const selectedSenior = census.find((c) => c.senior_id === selectedSeniorId) ?? census[0] ?? null;
+
+  async function handleDispatch() {
+    const urlCheck = validateWebhookTargetUrl(targetUrl);
+    if (!urlCheck.ok) {
+      toast.error(urlCheck.reason);
+      return;
+    }
+
+    setDispatching(true);
+    setLastResult(null);
+    let requestSent = false;
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) {
+        toast.error("Debes iniciar sesión como operador para probar webhooks B2B.");
+        return;
+      }
+
+      const payload = buildWebhookPresetPayload(eventPreset, selectedSenior);
+      requestSent = true;
+      const res = await fetch("/api/console/webhook-test", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({
+          targetUrl: urlCheck.url.toString(),
+          event_type: eventPreset,
+          payload,
+          secret: webhookSecret.trim() || "oye-b2b-sandbox-key",
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok) {
+        const errMsg = String(data["error"] || `HTTP ${res.status}`);
+        setLastResult({
+          ok: false,
+          status: res.status,
+          latencyMs: Number(data["latencyMs"] ?? 0),
+          error: errMsg,
+        });
+        toast.error(errMsg);
+        return;
+      }
+
+      const ok = Boolean(data["ok"]);
+      const status = Number(data["status"] ?? 200);
+      setLastResult({
+        ok,
+        status,
+        latencyMs: Number(data["latencyMs"] ?? 0),
+        simulated: Boolean(data["simulated"]),
+        preview: String(data["responsePreview"] || ""),
+        ...(ok ? {} : { error: `El endpoint respondió con HTTP ${status}` }),
+      });
+      if (ok) {
+        toast.success(`Evento ${eventPreset} enviado · HTTP ${status}`);
+      } else {
+        toast.error(`El endpoint devolvió HTTP ${status} para ${eventPreset}`);
+      }
+    } catch {
+      toast.error("Error enviando test firmado de webhook.");
+    } finally {
+      setDispatching(false);
+      if (requestSent) {
+        await qc.invalidateQueries({ queryKey: ["console", "webhook-deliveries"] });
+      }
+    }
+  }
+
+  return (
+    <section className="rounded-3xl border bg-card p-5 shadow-sm space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
+            <ShieldCheck className="size-4 text-primary" />
+            Pruebas de Eventos Webhook & Trazabilidad B2B
+          </h3>
+          <p className="text-[11px] text-muted-foreground">
+            Dispara presets reales firmados con `X-OYE-Signature` (HMAC-SHA256) y audita cada entrega multi-tenant.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          disabled={refreshingDeliveries}
+          className="inline-flex items-center gap-1.5 rounded-xl border bg-background px-3 py-1.5 text-xs font-bold hover:bg-secondary disabled:opacity-50"
+        >
+          <RefreshCw className={`size-3.5 ${refreshingDeliveries ? "animate-spin" : ""}`} />
+          Actualizar historial
+        </button>
+      </div>
+
+      {/* Preset Selector & Dispatch Form */}
+      <div className="rounded-2xl border bg-secondary/35 p-3.5 space-y-2.5">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[230px_180px_1fr_190px_auto]">
+          <select
+            aria-label="Preset de evento webhook"
+            value={eventPreset}
+            onChange={(e) => setEventPreset(e.target.value as WebhookPreset)}
+            className="h-9 rounded-xl border bg-card px-2.5 text-xs font-semibold"
+          >
+            <option value="oye.test.ping">oye.test.ping · Ping B2B</option>
+            <option value="oye.triage.completed">oye.triage.completed · Triaje</option>
+            <option value="oye.mid_call_emergency">oye.mid_call_emergency · Urgencia</option>
+          </select>
+
+          <select
+            aria-label="Persona de referencia para evento webhook"
+            value={selectedSenior?.senior_id ?? ""}
+            onChange={(e) => setSelectedSeniorId(e.target.value)}
+            disabled={eventPreset === "oye.test.ping" || census.length === 0}
+            className="h-9 rounded-xl border bg-card px-2.5 text-xs font-semibold disabled:opacity-50"
+          >
+            {census.length === 0 ? (
+              <option value="">Cohorte ejemplo</option>
+            ) : (
+              census.map((c) => (
+                <option key={c.senior_id} value={c.senior_id}>
+                  {c.name}
+                </option>
+              ))
+            )}
+          </select>
+
+          <input
+            type="url"
+            value={targetUrl}
+            onChange={(e) => setTargetUrl(e.target.value)}
+            placeholder="https://crm.aseguradora.es/api/oye-webhook"
+            aria-label="URL HTTPS del webhook de prueba"
+            className="h-9 rounded-xl border bg-card px-3 text-xs"
+          />
+
+          <div className="relative flex items-center">
+            <KeyRound className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
+            <input
+              type="text"
+              value={webhookSecret}
+              onChange={(e) => setWebhookSecret(e.target.value)}
+              aria-label="Secreto sandbox HMAC-SHA256"
+              placeholder="Secreto sandbox"
+              className="h-9 w-full rounded-xl border bg-card pl-8 pr-2.5 text-xs font-mono"
+            />
+          </div>
+
+          <button
+            type="button"
+            disabled={dispatching || !targetUrl.trim()}
+            onClick={() => void handleDispatch()}
+            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+          >
+            {dispatching ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+            Probar evento
+          </button>
+        </div>
+
+        {lastResult && (
+          <div
+            role="status"
+            className={`rounded-xl border px-3 py-2 text-[11px] ${
+              lastResult.ok
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-rose-200 bg-rose-50 text-rose-900"
+            }`}
+          >
+            <span className="font-bold">
+              HTTP {lastResult.status} · {lastResult.latencyMs} ms
+              {lastResult.simulated ? " · Simulación Demo Segura" : ""}
+            </span>
+            {lastResult.error && <span className="ml-2">{lastResult.error}</span>}
+            {lastResult.preview && (
+              <p className="mt-1 truncate font-mono text-[10px] opacity-80">{lastResult.preview}</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Auditable Webhook Delivery History */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
+            Historial Auditable de Entregas Webhook
+          </h4>
+          <span className="text-[11px] font-semibold text-muted-foreground">
+            Últimas {deliveries.length} entregas
+          </span>
+        </div>
+
+        <div tabIndex={0} aria-label="Tabla de historial auditable de entregas webhook" className="overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-3.5 py-2.5">Fecha / Hora</th>
+                <th scope="col" className="px-3 py-2.5">Evento</th>
+                <th scope="col" className="px-3 py-2.5">Endpoint</th>
+                <th scope="col" className="px-3 py-2.5">Estado HTTP</th>
+                <th scope="col" className="px-3 py-2.5">Latencia</th>
+                <th scope="col" className="px-3.5 py-2.5">Prefijo HMAC</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {loadingDeliveries ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-muted-foreground">
+                    Cargando historial de entregas webhook…
+                  </td>
+                </tr>
+              ) : deliveriesError ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-destructive font-semibold">
+                    No se pudo cargar el historial de entregas.{" "}
+                    <button type="button" onClick={() => void refetch()} className="underline">
+                      Reintentar
+                    </button>
+                  </td>
+                </tr>
+              ) : deliveries.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-6 text-center text-muted-foreground">
+                    Sin entregas webhook registradas todavía. Ejecuta una prueba arriba para generar el primer registro auditable.
+                  </td>
+                </tr>
+              ) : (
+                deliveries.map((d) => {
+                  const formattedTs = new Date(d.created_at).toLocaleString("es-ES", {
+                    day: "2-digit",
+                    month: "2-digit",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  });
+                  return (
+                    <tr key={d.id} className="hover:bg-secondary/35">
+                      <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground">
+                        {formattedTs}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span className="inline-block rounded-md bg-secondary px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                          {d.event_type}
+                        </span>
+                      </td>
+                      <td className="max-w-xs px-3 py-2.5">
+                        <p className="truncate font-mono text-[11px] text-foreground" title={d.target_url}>
+                          {d.target_url}
+                        </p>
+                        {!d.ok && d.error_message && (
+                          <p className="truncate text-[10px] text-destructive" title={d.error_message}>
+                            {d.error_message}
+                          </p>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            d.ok
+                              ? "bg-emerald-500/15 text-emerald-700"
+                              : "bg-destructive/15 text-destructive"
+                          }`}
+                        >
+                          {d.status_code !== null ? `HTTP ${d.status_code}` : "Sin respuesta"}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] tabular-nums">
+                        {d.latency_ms !== null ? `${d.latency_ms} ms` : "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground">
+                        {d.signature_prefix ? `${d.signature_prefix}…` : "—"}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   );
 }

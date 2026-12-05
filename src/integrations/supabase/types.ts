@@ -881,6 +881,60 @@ export type Database = {
           },
         ]
       }
+      webhook_deliveries: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          error_message: string
+          event_type: string
+          id: string
+          is_demo: boolean
+          latency_ms: number | null
+          ok: boolean
+          org_id: string | null
+          signature_prefix: string
+          status_code: number | null
+          target_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          error_message?: string
+          event_type?: string
+          id?: string
+          is_demo?: boolean
+          latency_ms?: number | null
+          ok?: boolean
+          org_id?: string | null
+          signature_prefix?: string
+          status_code?: number | null
+          target_url: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          error_message?: string
+          event_type?: string
+          id?: string
+          is_demo?: boolean
+          latency_ms?: number | null
+          ok?: boolean
+          org_id?: string | null
+          signature_prefix?: string
+          status_code?: number | null
+          target_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "webhook_deliveries_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -1021,6 +1075,20 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      console_list_webhook_deliveries: {
+        Args: { _limit?: number }
+        Returns: {
+          created_at: string
+          error_message: string
+          event_type: string
+          id: string
+          latency_ms: number
+          ok: boolean
+          signature_prefix: string
+          status_code: number
+          target_url: string
+        }[]
+      }
       console_log_intervention: {
         Args: {
           _alert_id?: string
@@ -1056,6 +1124,18 @@ export type Database = {
           total_live_calls: number
           verified_count: number
         }[]
+      }
+      console_record_webhook_delivery: {
+        Args: {
+          _error_message?: string
+          _event_type: string
+          _latency_ms?: number
+          _ok?: boolean
+          _signature_prefix?: string
+          _status_code?: number
+          _target_url: string
+        }
+        Returns: string
       }
       console_reopen_alert: { Args: { _alert_id: string }; Returns: boolean }
       console_submit_call_qa: {

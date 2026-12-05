@@ -1,8 +1,20 @@
-import { createFileRoute, useBlocker } from "@tanstack/react-router";
+import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Pill, CalendarDays, Cake, HeartHandshake, Sparkles, Download } from "lucide-react";
+import { KeyRound, Pill, CalendarDays, Cake, HeartHandshake, Sparkles, Download, Trash2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { BigButton, Screen, Segmented } from "@/components/oye";
 import { WellbeingCard } from "@/components/wellbeing-card";
 import { PersonGate } from "@/components/person-context";
@@ -38,6 +50,7 @@ function PersonPage() {
   const { isDesktop } = useDeviceMode();
   const { person, sid } = usePerson();
   const [tab, setTab] = useState<"agenda" | "soledad">("agenda");
+  const [erasedBypass, setErasedBypass] = useState(false);
   const name = person?.name ?? "";
 
   if (isDesktop) {
@@ -45,7 +58,13 @@ function PersonPage() {
       <Screen title="Ficha de la persona">
         <div className="space-y-6 pb-6">
           {name ? <WellbeingCard senior={personDisplayName(name)} seniorId={sid} /> : null}
-          {name && sid ? <RgpdExportBar seniorId={sid} name={personDisplayName(name)} /> : null}
+          {name && sid ? (
+            <RgpdExportBar
+              seniorId={sid}
+              name={personDisplayName(name)}
+              onBeforeErase={() => setErasedBypass(true)}
+            />
+          ) : null}
           {!name ? (
             <p className="pt-10 text-center text-muted-foreground">Aún no hay personas. Haga una primera llamada.</p>
           ) : (
@@ -54,7 +73,7 @@ function PersonPage() {
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
                   Agenda, medicación y contacto con llave
                 </h2>
-                <Agenda key={`agenda-${sid}`} name={name} seniorId={sid ?? ""} />
+                <Agenda key={`agenda-${sid}`} name={name} seniorId={sid ?? ""} erased={erasedBypass} />
               </div>
               <div className="space-y-2">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
@@ -81,11 +100,17 @@ function PersonPage() {
       />
       <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pb-2">
         {name ? <WellbeingCard senior={personDisplayName(name)} seniorId={sid} /> : null}
-        {name && sid ? <RgpdExportBar seniorId={sid} name={personDisplayName(name)} /> : null}
+        {name && sid ? (
+          <RgpdExportBar
+            seniorId={sid}
+            name={personDisplayName(name)}
+            onBeforeErase={() => setErasedBypass(true)}
+          />
+        ) : null}
         {!name ? (
           <p className="pt-10 text-center text-muted-foreground">Aún no hay personas. Haga una primera llamada.</p>
         ) : tab === "agenda" ? (
-          <Agenda key={sid} name={name} seniorId={sid ?? ""} />
+          <Agenda key={sid} name={name} seniorId={sid ?? ""} erased={erasedBypass} />
         ) : (
           <Loneliness key={sid} name={personDisplayName(name)} seniorId={sid} />
         )}
@@ -94,7 +119,7 @@ function PersonPage() {
   );
 }
 
-function Agenda({ name, seniorId }: { name: string; seniorId: string }) {
+function Agenda({ name, seniorId, erased = false }: { name: string; seniorId: string; erased?: boolean }) {
   const { user } = useMe();
   const qc = useQueryClient();
   const { data, isLoading, error: loadError } = useQuery({
@@ -130,8 +155,19 @@ function Agenda({ name, seniorId }: { name: string; seniorId: string }) {
         birthday: data.birthday,
       }
     : empty;
-  const dirty = JSON.stringify(f) !== JSON.stringify(baseline) && !saved;
+  const dirty = !erased && JSON.stringify(f) !== JSON.stringify(baseline) && !saved;
   const blocker = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: dirty, withResolver: true });
+  useEffect(() => {
+    if (blocker.status !== "blocked") return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        blocker.reset();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [blocker]);
   useEffect(() => {
     if (data)
       setF({
@@ -150,19 +186,24 @@ function Agenda({ name, seniorId }: { name: string; seniorId: string }) {
       return;
     }
     setBusy(true);
-    const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim().slice(0, 300)])) as typeof f;
-    const { error } = data
-      ? await supabase.from("senior_care").update(clean).eq("id", data.id)
-      : await supabase.from("senior_care").insert({ ...clean, senior_id: seniorId, senior_name: name, created_by: user.id });
-    setBusy(false);
-    if (error) {
+    try {
+      const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim().slice(0, 300)])) as typeof f;
+      const { error } = data
+        ? await supabase.from("senior_care").update(clean).eq("id", data.id)
+        : await supabase.from("senior_care").insert({ ...clean, senior_id: seniorId, senior_name: name, created_by: user.id });
+      if (error) {
+        toast.error("No se pudo guardar. Inténtelo otra vez.");
+        return;
+      }
+      toast.success("Guardado. OYE lo tendrá en cuenta en la próxima llamada.");
+      setSaved(true);
+      await qc.invalidateQueries({ queryKey: ["care", user.id, seniorId] });
+      if (blocker.status === "blocked") blocker.proceed();
+    } catch {
       toast.error("No se pudo guardar. Inténtelo otra vez.");
-      return;
+    } finally {
+      setBusy(false);
     }
-    toast.success("Guardado. OYE lo tendrá en cuenta en la próxima llamada.");
-    setSaved(true);
-    await qc.invalidateQueries({ queryKey: ["care", user.id, seniorId] });
-    if (blocker.status === "blocked") blocker.proceed();
   }
 
   const field = (k: keyof typeof f, label: string, ph: string, Icon: typeof Pill, type = "text") => (
@@ -291,9 +332,8 @@ function Loneliness({ name, seniorId }: { name: string; seniorId?: string | unde
           <div className="flex h-24 items-end gap-2">
             {[...scored].reverse().map((s, i) => (
               <div
-                key={i}
+                key={`${s.at}-${i}`}
                 className="flex min-w-0 flex-1 flex-col items-center gap-1"
-                title={`${s.score}/9 · ${timeAgo(s.at)}`}
               >
                 <span className="text-[10px] font-bold text-muted-foreground">{s.score}/9</span>
                 <span
@@ -316,8 +356,23 @@ function Loneliness({ name, seniorId }: { name: string; seniorId?: string | unde
   );
 }
 
-function RgpdExportBar({ seniorId, name }: { seniorId: string; name: string }) {
+function RgpdExportBar({
+  seniorId,
+  name,
+  onBeforeErase,
+  onErased,
+}: {
+  seniorId: string;
+  name: string;
+  onBeforeErase?: () => void;
+  onErased?: () => void;
+}) {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
   const [exporting, setExporting] = useState(false);
+  const [eraseOpen, setEraseOpen] = useState(false);
+  const [confirmStep, setConfirmStep] = useState<1 | 2>(1);
+  const [erasing, setErasing] = useState(false);
 
   async function handleExport() {
     setExporting(true);
@@ -341,20 +396,161 @@ function RgpdExportBar({ seniorId, name }: { seniorId: string; name: string }) {
     }
   }
 
+  async function handleErase() {
+    setErasing(true);
+    try {
+      const { data, error } = await supabase.rpc("erase_senior_rgpd_data", {
+        _senior_id: seniorId,
+      });
+      if (error) {
+        const msg = error.message || "";
+        if (msg.includes("Active visit")) {
+          toast.error("Hay una visita voluntaria en curso; finalízala antes de suprimir el expediente.");
+        } else if (msg.includes("Protected demo fixture")) {
+          toast.error(
+            "El perfil de demostración protegida (Carmen/Antonio) no puede suprimirse en el entorno sandbox; puedes probar el borrado creando una persona demo nueva."
+          );
+        } else {
+          toast.error("No se pudo suprimir el expediente RGPD. Inténtalo de nuevo.");
+        }
+        return;
+      }
+
+      if (data === true) {
+        onBeforeErase?.();
+        toast.success(`Datos de ${name} suprimidos conforme al Art. 17 RGPD.`);
+        setEraseOpen(false);
+        setConfirmStep(1);
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ["person-options"] }),
+          qc.invalidateQueries({ queryKey: ["public-data"] }),
+          qc.invalidateQueries({ queryKey: ["call-logs"] }),
+          qc.invalidateQueries({ queryKey: ["me"] }),
+          qc.invalidateQueries({ queryKey: ["people"] }),
+          qc.invalidateQueries({ queryKey: ["call_logs"] }),
+          qc.invalidateQueries({ queryKey: ["alerts"] }),
+        ]);
+        if (onErased) {
+          onErased();
+        } else {
+          await navigate({ to: "/", search: {} });
+        }
+        return;
+      }
+
+      toast.error("No se encontró el expediente para suprimir.");
+    } catch {
+      toast.error("No se pudo suprimir el expediente RGPD. Inténtalo de nuevo.");
+    } finally {
+      setErasing(false);
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-2.5 text-xs shadow-xs">
       <span className="text-muted-foreground">
-        Portabilidad de datos <strong className="text-foreground">RGPD Art. 20</strong> ({name})
+        Derechos RGPD <strong className="text-foreground">Art. 17 y Art. 20</strong> ({name})
       </span>
-      <button
-        type="button"
-        disabled={exporting}
-        onClick={() => void handleExport()}
-        className="inline-flex items-center gap-1.5 rounded-xl border bg-secondary px-3 py-1.5 font-bold text-primary hover:bg-secondary/80 disabled:opacity-50"
-      >
-        <Download className="size-3.5" />
-        {exporting ? "Exportando…" : "Exportar historial RGPD (JSON)"}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={exporting || erasing}
+          onClick={() => void handleExport()}
+          className="inline-flex items-center gap-1.5 rounded-xl border bg-secondary px-3 py-1.5 font-bold text-primary hover:bg-secondary/80 disabled:opacity-50"
+        >
+          <Download className="size-3.5" />
+          {exporting ? "Exportando…" : "Exportar historial RGPD (JSON)"}
+        </button>
+
+        <AlertDialog
+          open={eraseOpen}
+          onOpenChange={(open) => {
+            if (erasing) return;
+            setEraseOpen(open);
+            if (!open) setConfirmStep(1);
+          }}
+        >
+          <AlertDialogTrigger asChild>
+            <button
+              type="button"
+              disabled={exporting || erasing}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-1.5 font-bold text-destructive hover:bg-destructive/15 disabled:opacity-50"
+            >
+              <Trash2 className="size-3.5" />
+              Suprimir datos (Art. 17 RGPD)
+            </button>
+          </AlertDialogTrigger>
+          <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+            {confirmStep === 1 ? (
+              <>
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                    <AlertTriangle className="size-5 shrink-0" />
+                    Suprimir datos de {name} (Art. 17 RGPD)
+                  </AlertDialogTitle>
+                  <AlertDialogDescription asChild>
+                    <div className="space-y-2 text-left text-sm text-muted-foreground">
+                      <p>
+                        Esta acción anonimizará y revocará de forma permanente los siguientes datos del expediente:
+                      </p>
+                      <ul className="list-disc space-y-1 pl-5 text-xs text-foreground">
+                        <li>Identidad, teléfono, dirección y notas personales.</li>
+                        <li>Ficha de cuidados, medicación, citas y contacto con llave.</li>
+                        <li>Transcripciones de llamadas, informes y alertas asociadas.</li>
+                        <li>Programación activa de llamadas automáticas y consentimiento.</li>
+                      </ul>
+                    </div>
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2 sm:gap-2">
+                  <AlertDialogCancel disabled={erasing}>Cancelar</AlertDialogCancel>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    disabled={erasing}
+                    onClick={() => setConfirmStep(2)}
+                  >
+                    Continuar con la supresión
+                  </Button>
+                </AlertDialogFooter>
+              </>
+            ) : (
+              <>
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+                    <AlertTriangle className="size-5 shrink-0" />
+                    Segunda confirmación obligatoria
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    ¿Confirmas definitivamente la supresión y anonimización de {name}? El expediente dejará de estar activo, se detendrán todas las llamadas programadas y esta operación no se puede deshacer.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2 sm:gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={erasing}
+                    onClick={() => setConfirmStep(1)}
+                  >
+                    Volver
+                  </Button>
+                  <AlertDialogCancel disabled={erasing}>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction
+                    disabled={erasing}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      void handleErase();
+                    }}
+                  >
+                    {erasing ? "Suprimiendo…" : "Sí, suprimir definitivamente"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </>
+            )}
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
     </div>
   );
 }

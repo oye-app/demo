@@ -19,13 +19,22 @@
 
 ## 2. Hoja de Ruta por Fases (Ejecución Realista Sin Marginar Seguridad)
 
-### Fase 0 · Blindaje Pre-Mercado (`Días 1–21`) `[EN CURSO]`
-- **Gate obligatorio de seguridad:** retirar políticas abiertas `anon` en `call_logs`, exigir firma/secreto en webhooks de ElevenLabs, restringir funciones `SECURITY DEFINER` invocables por `anon`, publicar páginas legales RGPD Art. 9 y activar `Auth Leaked Password Protection`.
-- **Gate obligatorio de telefonía:** configurar región **Twilio EEA**, priorizar números fijos frente a móviles internacionales y enlazar `inbound-call-context` + `mid-call-alert` + cron `sla-watchdog` (`x-cron-secret`).
-- **Gate de calidad técnico:** resolver 3 aserciones legadas de `src/test/call-logs.test.tsx`, corregir `TS4111` en `vite.config.ts` y desplegar smoke E2E.
+### Fase 0 · Blindaje Pre-Mercado (`Días 1–21`) `[EN CURSO — Cierre Técnico Completado / Pendiente Infra Externa]`
+- **Gate obligatorio de seguridad:**
+  - `[HECHO]` Retiradas políticas/privilegios abiertos `anon` en `public.call_logs` (`REVOKE ALL ... FROM PUBLIC, anon`), revocado `EXECUTE` a `PUBLIC, anon` en RPCs `SECURITY DEFINER` y triggers internos, y neutralizado `handle_first_admin()` (`20261205_rls_rgpd_call_logs_hardening.sql`).
+  - `[HECHO]` Aislamiento multi-tenant estricto por `org_id` (`20261205_console_multitenant_rpcs.sql`) y gate explícito de entorno demo pública (`VITE_ENABLE_PUBLIC_DEMO` + `OYE_DEMO_PASSWORD`).
+  - `[HECHO]` Firma HMAC / secreto verificada en Edge Functions (`analyze-call v18`, `inbound-call-context v4`, `mid-call-alert v3`, `sla-watchdog v3`, `start-call v1`), blindaje SSRF IPv6 + DNS Pinning (`webhook-test.ts`) y tabla de auditoría `webhook_deliveries` (`20261205_webhook_deliveries_audit_trail.sql`).
+  - `[HECHO]` Publicadas rutas legales RGPD Art. 9 (`/privacidad`, `/terminos`), columnas de consentimiento explícito y RPCs de portabilidad/supresión (`export_senior_rgpd_data`, `erase_senior_rgpd_data`).
+  - `[PENDIENTE]` Activar `Auth Leaked Password Protection` (HaveIBeenPwned) en Supabase Auth y mover la extensión `pg_net` fuera del esquema `public` en la instancia remota.
+- **Gate obligatorio de telefonía:**
+  - `[HECHO]` Edge Functions operativas en el repositorio (`analyze-call v18`, `inbound-call-context v4`, `mid-call-alert v3`, `sla-watchdog v3`, `start-call v1`) con verificación criptográfica y bloqueo nocturno `22:00–07:59` (`Europe/Madrid`).
+  - `[PENDIENTE]` Configurar región **Twilio EEA**, priorizar números fijos frente a móviles internacionales y enlazar en producción Make/ElevenLabs los webhooks firmados + cron externo de `sla-watchdog` (`x-cron-secret`).
+- **Gate de calidad técnico:**
+  - `[HECHO]` Resueltas las aserciones de `src/test/call-logs.test.tsx`, corregido `TS4111` en `vite.config.ts` y añadida batería de seguridad y readiness (`security-hardening.test.ts`, `production-readiness.test.ts`).
+  - `[PENDIENTE]` Desplegar smoke E2E (Playwright) previo al onboarding B2B.
 
 ### Fase 1 · Primer Piloto Real Controlado (`Meses 1–2`) `[OBJETIVO]`
-- **Alcance:** `10–50` personas mayores reales con 1 ONG o ayuntamiento piloto (entorno aislado por `org_id` multi-tenant, separado del entorno demo público).
+- **Alcance:** `10–50` personas mayores reales con 1 ONG o ayuntamiento piloto sobre el entorno multi-tenant aislado por `org_id` (aislamiento ya implementado en `20261205_console_multitenant_rpcs.sql`; onboarding B2B y telefonía Twilio EEA `[PENDIENTE]`).
 - **Criterios de éxito medibles del piloto:**
   1. Tasa de contacto efectivo diario + funcionamiento verificable de reintento `no_contesta`.
   2. `0` incidentes de seguridad/RGPD y `100%` cumplimiento de horario de silencio `22:00–07:59` (`Europe/Madrid`).
@@ -44,4 +53,4 @@
 
 ## 3. Reglas de Gobierno para Dirección
 - **Nunca vender demo como métrica histórica:** toda proyección económica mostrada en `/empresas` se etiqueta explícitamente como simulador paramétrico hasta cerrar datos auditados del Piloto Fase 1.
-- **No escalar captación paga antes de cerrar Fase 0:** la confianza de aseguradoras se pierde una sola vez ante una brecha RLS o una alucinación médica sin cita verificada.
+- **No escalar captación paga antes de cerrar los pendientes externos de Fase 0 (Twilio EEA, DPA B2B y `Auth Leaked Password Protection`):** la confianza de aseguradoras se pierde una sola vez ante una brecha operativa o una alucinación médica sin cita verificada.

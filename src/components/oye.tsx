@@ -192,7 +192,7 @@ export function Screen({ title, children, footer }: { title?: string; children: 
             </div>
           </header>
 
-          <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 py-6">
+          <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-6 py-6 focus:outline-none">
             <div className="flex min-h-0 flex-1 flex-col">{children}</div>
             {footer && <div className="mt-6 max-w-xl border-t pt-5">{footer}</div>}
           </main>
@@ -218,7 +218,7 @@ export function Screen({ title, children, footer }: { title?: string; children: 
           <span />
         </header>
         {selected && <div className="mb-3 flex shrink-0 items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2"><PersonAvatar key={selected.id} id={selected.id} name={selected.name} small /><PersonEditor key={selected.id} id={selected.id} name={selected.name} /></div><Link to={personSection(path)} search={{ sid: undefined, aid: undefined }} className="tap inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-primary">Cambiar persona</Link></div>}
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
+        <main id="main-content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-y-auto focus:outline-none">{children}</main>
         {footer && <div className="shrink-0 pt-3">{footer}</div>}
       </div>
       <BottomNav path={path} />

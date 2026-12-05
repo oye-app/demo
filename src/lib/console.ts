@@ -1479,8 +1479,8 @@ export function isPrivateOrReservedIp(ipRaw: string): boolean {
     const isAllZeroPrefix6 = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0;
     // ::/128 unspecified or ::1/128 loopback or ::/96 IPv4-compatible
     if (isAllZeroPrefix6 && h[5] === 0) return true;
-    // ::ffff:0:0/96 IPv4-mapped (check embedded IPv4)
-    if (isAllZeroPrefix6 && h[5] === 0xffff) {
+    // ::ffff:0:0/96 IPv4-mapped & RFC 2765 ::ffff:0:0:0/96 IPv4-translated
+    if ((isAllZeroPrefix6 && h[5] === 0xffff) || (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0xffff && h[5] === 0)) {
       const a = (h[6]! >>> 8) & 0xff;
       const b = h[6]! & 0xff;
       const c = (h[7]! >>> 8) & 0xff;
@@ -1639,8 +1639,8 @@ export function computeB2BPayerEvidenceReport(params: {
   };
 }
 
-export function buildFhirR4Bundle(row: ConsoleCensusRow) {
-  const nowIso = row.latest_call_at || new Date().toISOString();
+export function buildFhirR4Bundle(row: ConsoleCensusRow, referenceIso = "2026-12-01T10:00:00.000Z") {
+  const nowIso = row.latest_call_at || referenceIso;
   const patientRef = `Patient/${row.senior_id}`;
   const entries: Record<string, unknown>[] = [
     {
@@ -1762,7 +1762,7 @@ export function buildFhirR4Bundle(row: ConsoleCensusRow) {
   return {
     resourceType: "Bundle",
     type: "collection",
-    timestamp: new Date().toISOString(),
+    timestamp: nowIso,
     meta: {
       source: "https://oye.app/console",
       profile: ["https://hl7.org/fhir/R4/bundle.html"],
@@ -1882,6 +1882,34 @@ export function useCommunityResources(enabled = true) {
   });
 }
 
+export type ConsoleWebhookDelivery = {
+  id: string;
+  event_type: string;
+  target_url: string;
+  status_code: number | null;
+  latency_ms: number | null;
+  ok: boolean;
+  error_message: string;
+  signature_prefix: string;
+  created_at: string;
+};
+
+export function useWebhookDeliveries(limit = 15, enabled = true) {
+  return useQuery({
+    queryKey: ["console", "webhook-deliveries", limit],
+    enabled,
+    queryFn: async (): Promise<ConsoleWebhookDelivery[]> => {
+      const { data, error } = await supabase.rpc("console_list_webhook_deliveries", {
+        _limit: limit,
+      });
+      if (error) throw error;
+      return (data ?? []) as ConsoleWebhookDelivery[];
+    },
+    staleTime: 10_000,
+    refetchInterval: 20_000,
+  });
+}
+
 export function useConsoleRealtimeSync(enabled = true) {
   const qc = useQueryClient();
 
@@ -1915,6 +1943,9 @@ export function useConsoleRealtimeSync(enabled = true) {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "community_resources" }, () => {
         void qc.invalidateQueries({ queryKey: ["console"] });
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "webhook_deliveries" }, () => {
+        void qc.invalidateQueries({ queryKey: ["console", "webhook-deliveries"] });
       })
       .subscribe();
 
