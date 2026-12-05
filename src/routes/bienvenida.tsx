@@ -52,17 +52,28 @@ function Welcome() {
 
   // Route the visitor to the right step from their session state.
   useEffect(() => {
+    let active = true;
     const check = async () => {
       const me = await qc.fetchQuery({ ...meQuery, staleTime: 0 });
-      if (me.user && me.profile && paso !== "perfil") navigate({ to: "/" });
-      else if (me.user && paso !== "perfil") go("perfil");
+      if (!active) return;
+      if (me.user && me.profile && paso !== "perfil") {
+        void navigate({ to: "/" });
+      } else if (me.user && paso !== "perfil") {
+        void navigate({ search: { paso: "perfil" }, replace: true });
+      }
     };
-    check();
+    void check();
     const { data } = supabase.auth.onAuthStateChange((e) => {
-      if (e === "SIGNED_IN") { qc.invalidateQueries({ queryKey: ["me"] }); check(); }
+      if (e === "SIGNED_IN") {
+        void qc.invalidateQueries({ queryKey: ["me"] });
+        void check();
+      }
     });
-    return () => data.subscription.unsubscribe();
-  }, [paso]);
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, [navigate, paso, qc]);
 
   if (isDesktop) {
     return (
@@ -97,11 +108,11 @@ function Welcome() {
           </div>
         </header>
 
-        <div className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-6 py-8 lg:grid-cols-[1.15fr_460px]">
+        <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-10 px-6 py-8 lg:grid-cols-[1.15fr_460px] focus:outline-none">
           <section className="space-y-6">
             <div className="space-y-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
-                <Sparkles className="size-3.5" />
+                <Sparkles className="size-3.5" aria-hidden="true" />
                 Acompañamiento diario por voz telefónica · Sin hardware en casa
               </span>
               <h1 className="text-4xl font-black tracking-tight text-foreground leading-[1.12]">
@@ -140,7 +151,7 @@ function Welcome() {
                 className="group rounded-2xl border border-primary/25 bg-card p-4 shadow-xs hover:border-primary transition-colors space-y-1"
               >
                 <p className="flex items-center gap-1.5 text-xs font-extrabold text-primary">
-                  <Calculator className="size-4" /> Portal Empresas & Aseguradoras →
+                  <Calculator className="size-4" aria-hidden="true" /> Portal Empresas & Aseguradoras →
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Simula ROI (100–50.000 mayores), prueba GPT-4o en vivo e inspecciona HL7 FHIR R4.
@@ -151,7 +162,7 @@ function Welcome() {
                 className="group rounded-2xl border bg-card p-4 shadow-xs hover:border-primary transition-colors space-y-1"
               >
                 <p className="flex items-center gap-1.5 text-xs font-extrabold text-foreground group-hover:text-primary">
-                  <Building2 className="size-4 text-primary" /> Centro de Mando Consola ONG →
+                  <Building2 className="size-4 text-primary" aria-hidden="true" /> Centro de Mando Consola ONG →
                 </p>
                 <p className="text-xs text-muted-foreground">
                   Cola SLA 30/60 min, radar predictivo, biomarcadores vocales y despacho vecinal.
@@ -164,6 +175,7 @@ function Welcome() {
             {paso === "perfil" ? (
               <div className="flex min-h-[460px] flex-col">
                 <ProfileForm
+                  nestedHeading
                   onDone={async () => {
                     await qc.invalidateQueries({ queryKey: ["me"] });
                     navigate({ to: "/" });
@@ -171,16 +183,16 @@ function Welcome() {
                 />
               </div>
             ) : (
-              <Access />
+              <Access nestedHeading />
             )}
           </section>
-        </div>
+        </main>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto flex h-dvh max-w-md flex-col px-5 pt-4 pb-6">
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 pt-4 pb-6">
       <header className="flex h-12 shrink-0 items-center justify-between gap-2">
         <OyeLogo className="text-primary" />
         <div className="flex items-center gap-1.5">
@@ -188,7 +200,7 @@ function Welcome() {
             to="/empresas"
             className="inline-flex h-9 items-center gap-1 rounded-xl border border-primary/25 bg-primary/8 px-2.5 text-xs font-extrabold text-primary hover:bg-primary/15"
           >
-            <Building2 className="size-3.5" />
+            <Building2 className="size-3.5" aria-hidden="true" />
             Empresas
           </Link>
           <Link
@@ -197,12 +209,14 @@ function Welcome() {
           >
             Consola ONG
           </Link>
-          {paso === "intro" && <button onClick={() => go("acceso")} className="tap h-11 rounded-2xl px-3 text-base font-bold text-muted-foreground hover:bg-muted">Saltar</button>}
+          {paso === "intro" && <button type="button" onClick={() => go("acceso")} className="tap h-11 rounded-2xl px-3 text-base font-bold text-muted-foreground hover:bg-muted">Saltar</button>}
         </div>
       </header>
-      {paso === "intro" && <Intro onDone={() => go("acceso")} />}
-      {paso === "acceso" && <Access />}
-      {paso === "perfil" && <ProfileForm onDone={async () => { await qc.invalidateQueries({ queryKey: ["me"] }); navigate({ to: "/" }); }} />}
+      <main id="main-content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus:outline-none">
+        {paso === "intro" && <Intro onDone={() => go("acceso")} />}
+        {paso === "acceso" && <Access />}
+        {paso === "perfil" && <ProfileForm onDone={async () => { await qc.invalidateQueries({ queryKey: ["me"] }); navigate({ to: "/" }); }} />}
+      </main>
     </div>
   );
 }
@@ -211,8 +225,8 @@ function Intro({ onDone }: { onDone: () => void }) {
   const [i, setI] = useState(0);
   const s = SLIDES[i]!;
   return (
-    <main className="flex min-h-0 flex-1 flex-col">
-      <div className="relative mt-2 min-h-0 flex-1 overflow-hidden rounded-3xl bg-secondary">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="relative mt-2 min-h-[280px] flex-1 overflow-hidden rounded-3xl bg-secondary">
         {SLIDES.map((x, k) => (
           <img key={k} src={x.img} alt={x.alt} width={832} height={1024} style={{ objectPosition: x.pos }}
             className={`absolute inset-0 size-full object-cover transition-opacity duration-500 ${k === i ? "opacity-100" : "opacity-0"}`} />
@@ -224,26 +238,40 @@ function Intro({ onDone }: { onDone: () => void }) {
         <p className="mt-2 text-lg text-muted-foreground">{s.text}</p>
       </div>
       <div className="flex items-center justify-between pt-6">
-        <div className="flex gap-2" role="tablist" aria-label="Pasos">
+        <div className="flex gap-1" role="group" aria-label="Pasos de introducción">
           {SLIDES.map((_, k) => (
-            <button key={k} role="tab" aria-selected={k === i} aria-label={`Paso ${k + 1}`} onClick={() => setI(k)}
-              className={`h-2.5 rounded-full transition-all ${k === i ? "w-8 bg-primary" : "w-2.5 bg-border"}`} />
+            <button
+              key={k}
+              type="button"
+              aria-current={k === i ? "step" : undefined}
+              aria-label={`Paso ${k + 1} de ${SLIDES.length}`}
+              onClick={() => setI(k)}
+              className="tap inline-flex h-11 min-w-7 items-center justify-center px-1"
+            >
+              <span
+                className={`block h-2.5 rounded-full transition-[width,background-color] duration-200 ease-out ${
+                  k === i ? "w-8 bg-primary" : "w-2.5 bg-muted-foreground/75"
+                }`}
+              />
+            </button>
           ))}
         </div>
         <div className="w-40">
           <BigButton onClick={() => (i < SLIDES.length - 1 ? setI(i + 1) : onDone())}>{i < SLIDES.length - 1 ? "Siguiente" : "Empezar"}</BigButton>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 
-function Access() {
+function Access({ nestedHeading = false }: { nestedHeading?: boolean }) {
+  const Heading = nestedHeading ? "h2" : "h1";
   const [mode, setMode] = useState<"in" | "up">("up");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [busyPersona, setBusyPersona] = useState<Persona | null>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -262,13 +290,16 @@ function Access() {
       setMsg({ ok: false, text: "El acceso demo público está deshabilitado en este entorno." });
       return;
     }
-    setBusy(true); setMsg(null);
+    setBusy(true);
+    setBusyPersona(persona);
+    setMsg(null);
     try {
       const c = await demo({ data: { persona } });
       const r = await supabase.auth.signInWithPassword(c);
       if (r.error) throw r.error;
     } catch { setMsg({ ok: false, text: "No se pudo abrir la demo. Inténtelo otra vez." }); }
     setBusy(false);
+    setBusyPersona(null);
   }
   async function social(p: "google") {
     const r = await lovable.auth.signInWithOAuth(p, { redirect_uri: `${window.location.origin}/bienvenida` });
@@ -276,11 +307,11 @@ function Access() {
   }
 
   return (
-    <main className="flex flex-1 flex-col justify-center">
-      <h1 className="text-3xl font-extrabold">{mode === "up" ? "Cree su cuenta" : "Bienvenido de nuevo"}</h1>
+    <div className="flex flex-1 flex-col justify-center">
+      <Heading className="text-3xl font-extrabold">{mode === "up" ? "Cree su cuenta" : "Bienvenido de nuevo"}</Heading>
       <p className="mt-1 text-muted-foreground">Tarda menos de un minuto.</p>
       {demoEnabled && (
-        <div className="mt-5 rounded-2xl bg-secondary p-3 space-y-2.5">
+        <div className="mt-5 rounded-2xl bg-secondary p-3 space-y-2.5" aria-busy={busyPersona !== null}>
           <div className="flex items-center justify-between">
             <p className="text-sm font-bold text-secondary-foreground">Probar ya, sin registro</p>
             <Link to="/empresas" className="text-xs font-extrabold text-primary hover:underline">
@@ -288,11 +319,25 @@ function Access() {
             </Link>
           </div>
           <div className="grid grid-cols-3 gap-2">
-            {(Object.keys(PERSONAS) as Persona[]).map((k) => { const I = ICONS[k]; return (
-              <button key={k} disabled={busy} onClick={() => quick(k)} className="tap flex flex-col items-center gap-1 rounded-xl bg-card p-3 text-sm font-bold shadow-card disabled:opacity-60">
-                <I className="size-6 text-primary" />{k === "familia" ? "Familia" : k === "voluntario" ? "Voluntario" : "ONG"}
-              </button>
-            ); })}
+            {(Object.keys(PERSONAS) as Persona[]).map((k) => {
+              const I = ICONS[k];
+              const isEntering = busyPersona === k;
+              const label = k === "familia" ? "Familia" : k === "voluntario" ? "Voluntario" : "ONG";
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => quick(k)}
+                  className={`tap flex min-h-[76px] flex-col items-center justify-center gap-1 rounded-xl bg-card p-3 text-sm font-bold shadow-card disabled:opacity-60 ${
+                    isEntering ? "ring-2 ring-primary opacity-100!" : "hover:bg-background"
+                  }`}
+                >
+                  <I className="size-6 text-primary" />
+                  <span>{isEntering ? "Entrando…" : label}</span>
+                </button>
+              );
+            })}
           </div>
           <Link
             to="/consola"
@@ -307,12 +352,18 @@ function Access() {
         <BigButton tone="ghost" onClick={() => social("google")}>Continuar con Google</BigButton>
         <div className="py-1 text-center text-sm text-muted-foreground">o con su correo</div>
         <form onSubmit={submit} className="space-y-3">
-          <input className={field} type="email" required autoComplete="email" placeholder="Correo" aria-label="Correo" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input className={field} type="password" required minLength={6} autoComplete={mode === "in" ? "current-password" : "new-password"} placeholder="Contraseña (mín. 6)" aria-label="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <label className="block space-y-1">
+            <span className="text-xs font-bold text-foreground">Correo electrónico</span>
+            <input className={field} type="email" required autoComplete="email" placeholder="tu@correo.es" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-bold text-foreground">Contraseña</span>
+            <input className={field} type="password" required minLength={6} autoComplete={mode === "in" ? "current-password" : "new-password"} placeholder="Mínimo 6 caracteres" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
           {msg && <p role="status" className={`text-sm font-semibold ${msg.ok ? "text-success" : "text-destructive"}`}>{msg.text}</p>}
           <BigButton disabled={busy}>{busy ? "Un momento…" : mode === "up" ? "Crear cuenta" : "Entrar"}</BigButton>
         </form>
-        <button onClick={() => { setMode(mode === "up" ? "in" : "up"); setMsg(null); }} className={btn("quiet","sm")}>
+        <button type="button" onClick={() => { setMode(mode === "up" ? "in" : "up"); setMsg(null); }} className={btn("quiet","sm")}>
           {mode === "up" ? "Ya tengo cuenta" : "Soy nuevo: crear cuenta"}
         </button>
         <p className="pt-1 text-center text-xs text-muted-foreground">
@@ -321,7 +372,7 @@ function Access() {
           <Link to="/terminos" className="underline hover:text-foreground">Términos de uso</Link>.
         </p>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -335,7 +386,8 @@ const profileSchema = z.object({
   senior_name: z.string().trim().max(100),
 });
 
-function ProfileForm({ onDone }: { onDone: () => void }) {
+function ProfileForm({ onDone, nestedHeading = false }: { onDone: () => void; nestedHeading?: boolean }) {
+  const Heading = nestedHeading ? "h2" : "h1";
   const [persona, setPersona] = useState<Persona | null>(null);
   const [v, setV] = useState({ full_name: "", phone: "", neighborhood: "", senior_name: "" });
   const [relation, setRelation] = useState("Madre");
@@ -379,31 +431,40 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
 
   if (!persona) {
     return (
-      <main className="flex flex-1 flex-col justify-center">
+      <div className="flex flex-1 flex-col justify-center">
         <p className="text-sm font-semibold tracking-wide text-primary uppercase">Paso final</p>
-        <h1 className="mt-1 text-3xl font-extrabold">¿Quién es usted?</h1>
+        <Heading className="mt-1 text-3xl font-extrabold">¿Quién es usted?</Heading>
         <p className="mt-1 text-muted-foreground">Así le mostramos solo lo que necesita.</p>
         <div className="mt-6 space-y-3">
           {(Object.keys(PERSONAS) as Persona[]).map((k) => { const I = ICONS[k]; return (
-            <button key={k} onClick={() => setPersona(k)} className="tap flex w-full items-center gap-4 rounded-2xl bg-card p-5 text-left shadow-card hover:bg-secondary">
+            <button type="button" key={k} onClick={() => setPersona(k)} className="tap flex w-full items-center gap-4 rounded-2xl bg-card p-5 text-left shadow-card hover:bg-secondary">
               <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-secondary text-primary"><I className="size-6" /></span>
               <span><span className="block text-lg font-bold">{PERSONAS[k].label}</span><span className="block text-sm text-muted-foreground">{PERSONAS[k].hint}</span></span>
             </button>
           ); })}
         </div>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col">
-      <button onClick={() => setPersona(null)} className="tap h-11 self-start rounded-2xl px-3 text-base font-bold text-primary hover:bg-secondary">← Cambiar</button>
-      <h1 className="text-3xl font-extrabold">Encantados</h1>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <button type="button" onClick={() => setPersona(null)} className="tap h-11 self-start rounded-2xl px-3 text-base font-bold text-primary hover:bg-secondary">← Cambiar</button>
+      <Heading className="text-3xl font-extrabold">Encantados</Heading>
       <p className="mt-1 text-muted-foreground">{PERSONAS[persona].label}. Cuéntenos un poco más.</p>
       <form onSubmit={submit} className="mt-5 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
-        <input className={field} placeholder="Su nombre" aria-label="Su nombre" maxLength={100} value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} />
-        <input className={field} placeholder="Su móvil (para avisos)" aria-label="Su móvil" inputMode="tel" maxLength={30} value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} />
-        <input className={field} placeholder={persona === "ong" ? "Nombre de la ONG o barrio" : "Su barrio"} aria-label="Barrio" maxLength={100} value={v.neighborhood} onChange={(e) => setV({ ...v, neighborhood: e.target.value })} />
+        <label className="block space-y-1">
+          <span className="text-xs font-bold text-foreground">Su nombre</span>
+          <input className={field} placeholder="Nombre completo" maxLength={100} value={v.full_name} onChange={(e) => setV({ ...v, full_name: e.target.value })} />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs font-bold text-foreground">Su móvil (para avisos)</span>
+          <input className={field} placeholder="+34 600 000 000" inputMode="tel" maxLength={30} value={v.phone} onChange={(e) => setV({ ...v, phone: e.target.value })} />
+        </label>
+        <label className="block space-y-1">
+          <span className="text-xs font-bold text-foreground">{persona === "ong" ? "Nombre de la ONG o barrio" : "Su barrio"}</span>
+          <input className={field} placeholder={persona === "ong" ? "Asociación Vecinal…" : "Ej. Chamberí"} maxLength={100} value={v.neighborhood} onChange={(e) => setV({ ...v, neighborhood: e.target.value })} />
+        </label>
         {persona === "familia" && (
           <>
             <p className="pt-2 text-sm font-semibold text-muted-foreground">¿A quién acompaña OYE?</p>
@@ -413,7 +474,10 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
                   className={`rounded-full px-4 py-2 text-sm font-semibold ${relation === r ? "bg-primary text-primary-foreground" : "bg-card shadow-card"}`}>{r}</button>
               ))}
             </div>
-            <input className={field} placeholder="Su nombre (p. ej. Carmen)" aria-label="Nombre de su familiar" maxLength={100} value={v.senior_name} onChange={(e) => setV({ ...v, senior_name: e.target.value })} />
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-foreground">Nombre de su familiar</span>
+              <input className={field} placeholder="p. ej. Carmen" maxLength={100} value={v.senior_name} onChange={(e) => setV({ ...v, senior_name: e.target.value })} />
+            </label>
           </>
         )}
         <div className="mt-auto space-y-2 pt-3">
@@ -421,6 +485,6 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
           <BigButton disabled={busy}>{busy ? "Guardando…" : "Entrar en OYE"}</BigButton>
         </div>
       </form>
-    </main>
+    </div>
   );
 }

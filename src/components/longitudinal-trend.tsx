@@ -204,7 +204,7 @@ function TrendPointCard({ pt }: { pt: TrendPoint }) {
       <div className="my-1.5 flex h-10 items-end justify-center" aria-hidden="true">
         <div className="flex h-full w-4 items-end overflow-hidden rounded-t-md bg-muted/70">
           <div
-            className={`w-full rounded-t-md transition-all ${barColor}`}
+            className={`w-full rounded-t-md transition-[height,background-color] duration-300 ease-out ${barColor}`}
             style={{ height: `${Math.max(18, Math.min(100, pt.pct))}%` }}
           />
         </div>
@@ -247,9 +247,9 @@ function LongitudinalTrendView({
       >
         <div className="flex items-center gap-1.5">
           <Activity className="size-4 text-primary shrink-0" />
-          <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
             Tendencia Longitudinal (Detección Temprana)
-          </h4>
+          </h3>
         </div>
         <p className="text-xs text-muted-foreground">
           Sin llamadas completadas registradas todavía. La evolución longitudinal aparecerá cuando exista al menos una llamada analizada.
@@ -267,9 +267,9 @@ function LongitudinalTrendView({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Activity className="size-4 text-primary shrink-0" />
-            <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
               Tendencia Longitudinal (Detección Temprana)
-            </h4>
+            </h3>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-background px-2 py-0.5 text-[11px] font-bold text-muted-foreground">
             <Minus className="size-3" />
@@ -301,9 +301,9 @@ function LongitudinalTrendView({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <Activity className="size-4 text-primary shrink-0" />
-          <h4 className="text-xs font-bold uppercase tracking-wider text-foreground">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
             Tendencia Longitudinal (Detección Temprana)
-          </h4>
+          </h3>
         </div>
         <span
           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${

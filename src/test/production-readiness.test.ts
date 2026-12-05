@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   buildConsoleCsvExport,
@@ -414,5 +416,38 @@ describe("Production Readiness · Public Demo Environment Gate", () => {
     expect(isPublicDemoFlagEnabled(undefined)).toBe(true);
     expect(isPublicDemoFlagEnabled("")).toBe(true);
     expect(isPublicDemoFlagEnabled("   ")).toBe(true);
+  });
+});
+
+describe("Design System & Accessibility Invariants", () => {
+  it("maintains valid design-tokens.json, DESIGN.md, and reduced-motion/focus-visible styles", () => {
+    const root = resolve(process.cwd());
+    const designMd = readFileSync(resolve(root, "DESIGN.md"), "utf8");
+    const tokens = JSON.parse(readFileSync(resolve(root, "design-tokens.json"), "utf8"));
+    const stylesCss = readFileSync(resolve(root, "src/styles.css"), "utf8");
+
+    expect(designMd).toContain("WCAG 2.2 AA");
+    expect(tokens.brand).toBe("OYE");
+    expect(tokens.accessibility.minTouchTargetPx).toBeGreaterThanOrEqual(44);
+    expect(stylesCss).toContain("prefers-reduced-motion: reduce");
+    expect(stylesCss).toContain(":focus-visible");
+    expect(stylesCss).not.toContain("transition: all");
+  });
+
+  it("avoids transition-all across polished UI components and routes", () => {
+    const root = resolve(process.cwd());
+    const checkedFiles = [
+      "src/components/oye.tsx",
+      "src/components/auto-call.tsx",
+      "src/components/console/risk-radar-card.tsx",
+      "src/components/enterprise/cohort-roi-simulator.tsx",
+      "src/components/longitudinal-trend.tsx",
+      "src/routes/bienvenida.tsx",
+      "src/routes/_authenticated/index.tsx",
+    ];
+    for (const rel of checkedFiles) {
+      const content = readFileSync(resolve(root, rel), "utf8");
+      expect(content, `${rel} should not use transition-all`).not.toContain("transition-all");
+    }
   });
 });

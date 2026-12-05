@@ -168,9 +168,9 @@ export function Screen({ title, children, footer }: { title?: string; children: 
                     <ChevronLeft className="size-5" />
                   </Link>
                 )}
-                <h1 className="truncate text-lg font-extrabold text-foreground">
+                <p className="truncate text-lg font-extrabold text-foreground">
                   {title ?? "Centro de Acompañamiento OYE"}
-                </h1>
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -244,7 +244,7 @@ function BottomNav({ path }: { path: string }) {
   return (
     <>
     <AlertNotifier profile={data.profile} userId={data.user.id} />
-    <nav aria-label="Principal" className="shrink-0 border-t bg-card/90 pb-[calc(35px+env(safe-area-inset-bottom))] backdrop-blur">
+    <nav aria-label="Principal" className="shrink-0 border-t bg-card/90 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur">
       <ul className="grid grid-cols-5">
         {(persona === "voluntario" ? VOLUNTEER_NAV : NAV).map(({ to, label, Icon, ...rest }) => {
           const active = path === to;
@@ -258,7 +258,7 @@ function BottomNav({ path }: { path: string }) {
                 className={`tap flex h-16 flex-col items-center justify-center gap-1 text-[0.7rem] font-semibold ${active ? "text-primary" : "text-muted-foreground"}`}
               >
                 {accent ? (
-                  <span className={`-mt-5 grid size-12 place-items-center rounded-full shadow-cta ${active ? "bg-primary text-primary-foreground" : "bg-primary text-primary-foreground"}`}>
+                  <span className={`-mt-5 grid size-12 place-items-center rounded-full shadow-cta ${active ? "bg-primary text-primary-foreground ring-2 ring-primary/30" : "bg-primary text-primary-foreground"}`}>
                     <Icon className="size-6" fill="currentColor" />
                   </span>
                 ) : (
@@ -325,7 +325,7 @@ export function BigButton({
 export function Chip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={selected} onClick={onClick}
-      className={`tap h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${selected ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-card"}`}>
+      className={`tap h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${selected ? "bg-primary text-primary-foreground shadow-xs" : "border border-border/70 bg-card text-foreground shadow-card hover:bg-secondary/50"}`}>
       {children}
     </button>
   );
@@ -336,15 +336,39 @@ export function Segmented<K extends string>({ value, onChange, items }: {
   value: K; onChange: (k: K) => void; items: { k: K; l: string; n?: number; alert?: boolean }[];
 }) {
   return (
-    <div role="tablist" className="grid gap-1 rounded-2xl bg-muted p-1" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
+    <div
+      role="group"
+      aria-label="Filtros de vista"
+      className={`grid gap-1 rounded-2xl bg-muted p-1 ${
+        items.length > 3 ? "grid-cols-2 sm:grid-cols-4" : ""
+      }`}
+      style={items.length <= 3 ? { gridTemplateColumns: `repeat(${items.length}, 1fr)` } : undefined}
+    >
       {items.map((t) => {
         const on = value === t.k;
         return (
-          <button key={t.k} role="tab" aria-selected={on} onClick={() => onChange(t.k)}
-            className={`tap flex h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-bold ${on ? "bg-card text-foreground shadow-card" : "text-muted-foreground"}`}>
-            {t.l}
+          <button
+            type="button"
+            key={t.k}
+            aria-pressed={on}
+            onClick={() => onChange(t.k)}
+            className={`tap flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-bold sm:text-sm ${
+              on ? "bg-card text-foreground shadow-card" : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <span className="truncate">{t.l}</span>
             {t.n !== undefined && (
-              <span className={`min-w-6 rounded-full px-1.5 text-xs leading-5 ${t.alert && t.n ? "bg-destructive text-destructive-foreground" : on ? "bg-primary text-primary-foreground" : "bg-card"}`}>{t.n}</span>
+              <span
+                className={`min-w-6 shrink-0 rounded-full px-1.5 text-xs leading-5 tabular-nums ${
+                  t.alert && t.n
+                    ? "bg-destructive text-destructive-foreground"
+                    : on
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-card text-foreground"
+                }`}
+              >
+                {t.n}
+              </span>
             )}
           </button>
         );

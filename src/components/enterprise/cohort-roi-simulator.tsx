@@ -95,7 +95,7 @@ export function CohortRoiSimulator() {
               key={preset.id}
               type="button"
               onClick={() => applyPreset(preset)}
-              className={`rounded-2xl border p-3.5 text-left transition-all cursor-pointer ${
+              className={`rounded-2xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 ease-out cursor-pointer ${
                 isActive
                   ? "border-primary bg-primary/6 ring-1 ring-primary/30 shadow-xs"
                   : "bg-background hover:bg-secondary/60"
@@ -166,7 +166,7 @@ export function CohortRoiSimulator() {
           <label className="block space-y-1.5 text-xs">
             <div className="flex items-center justify-between font-bold">
               <span>Filtro Verde IA automatizado</span>
-              <span className="font-black text-success tabular-nums">{sim.greenFilterRatePct}%</span>
+              <span className="font-black text-emerald-800 tabular-nums">{sim.greenFilterRatePct}%</span>
             </div>
             <input
               type="range"
@@ -270,18 +270,18 @@ export function CohortRoiSimulator() {
             <div className="h-3.5 w-full overflow-hidden rounded-full bg-secondary flex">
               <div
                 style={{ width: `${sim.greenFilterRatePct}%` }}
-                className="bg-success transition-all"
+                className="bg-success transition-[width] duration-300 ease-out"
                 title={`Filtro Verde IA: ${sim.greenFilterRatePct}%`}
               />
               <div
                 style={{ width: `${100 - sim.greenFilterRatePct}%` }}
-                className="bg-amber-500 transition-all"
+                className="bg-amber-500 transition-[width] duration-300 ease-out"
                 title={`Casos prioritarios para coordinación humana: ${100 - sim.greenFilterRatePct}%`}
               />
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2 text-xs">
-              <div className="rounded-xl bg-success/10 px-3 py-2 text-success font-bold">
+              <div className="rounded-xl bg-success/10 px-3 py-2 text-emerald-800 font-bold">
                 {sim.dailyAutoResolvedGreen.toLocaleString("es-ES")} llamadas/día cerradas en VERDE por IA
                 <span className="block text-[10px] font-normal text-foreground/75">
                   Resumen automático a familia + serie UCLA-3/GDS-5 guardada sin tocar carga humana.

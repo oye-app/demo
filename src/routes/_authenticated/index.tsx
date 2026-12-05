@@ -211,9 +211,18 @@ function PeopleSelector() {
       )}
       <div className="mt-4 min-h-0 flex-1 overflow-y-auto pb-3">
         {isPending && (
-          <p role="status" className="py-8 text-center text-muted-foreground">
-            Cargando…
-          </p>
+          <div role="status" aria-label="Cargando personas" className={isDesktop ? "grid gap-3 md:grid-cols-2" : "space-y-3"}>
+            <span className="sr-only">Cargando…</span>
+            {[0, 1].map((slot) => (
+              <div key={slot} aria-hidden="true" className="flex h-24 items-center gap-3 rounded-2xl border bg-card p-4 shadow-xs">
+                <div className="size-12 shrink-0 animate-pulse rounded-full bg-secondary" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-36 max-w-full animate-pulse rounded bg-secondary" />
+                  <div className="h-3 w-48 max-w-full animate-pulse rounded bg-muted" />
+                </div>
+              </div>
+            ))}
+          </div>
         )}
         {error && (
           <p role="alert" className="py-8 text-center text-destructive">
@@ -293,11 +302,31 @@ function PeopleSelector() {
           })}
         </ul>
         {!isPending && !error && !list.length && (
-          <div className="py-10 text-center">
-            <Users className="mx-auto mb-3 size-9 text-primary" />
-            <p className="font-bold">
-              {volunteer ? "No hay avisos en esta vista" : "Aún no tienes personas vinculadas"}
-            </p>
+          <div className="rounded-3xl border bg-card p-8 text-center shadow-xs space-y-3">
+            <Users className="mx-auto size-9 text-primary" aria-hidden="true" />
+            <div className="space-y-1">
+              <p className="font-extrabold text-foreground">
+                {volunteer ? "No hay avisos pendientes en esta vista" : "Aún no tienes personas vinculadas"}
+              </p>
+              <p className="mx-auto max-w-sm text-xs text-muted-foreground">
+                {volunteer
+                  ? "Cuando una persona mayor necesite compañía o no conteste la llamada diaria, aparecerá aquí al instante."
+                  : "Añade a tu familiar para programar su llamada diaria automática con IA y recibir resúmenes tras cada conversación."}
+              </p>
+            </div>
+            {!volunteer && !adding && (
+              <div className="pt-1 flex justify-center">
+                <button
+                  type="button"
+                  disabled={checkingDemo}
+                  onClick={() => setAdding(true)}
+                  className="tap inline-flex h-11 items-center gap-1.5 rounded-xl bg-primary px-4 text-xs font-extrabold text-primary-foreground shadow-xs hover:bg-primary/90 disabled:opacity-50"
+                >
+                  <Plus className="size-4" />
+                  Añadir persona ahora
+                </button>
+              </div>
+            )}
           </div>
         )}
         {!volunteer &&
@@ -528,11 +557,11 @@ function FamilyHome({ senior, relation }: { senior: string; relation: string }) 
   const isUrgent = latestLog?.status === "urgencia_en_curso";
 
   const urgentBanner = isUrgent ? (
-    <section className="animate-pulse rounded-3xl border-2 border-destructive bg-destructive/15 p-4 shadow-card">
+    <section role="alert" className="animate-pulse rounded-3xl border-2 border-destructive bg-destructive/15 p-4 shadow-card">
       <div className="flex items-start gap-3">
-        <ShieldAlert className="mt-0.5 size-7 shrink-0 text-destructive" />
+        <ShieldAlert className="mt-0.5 size-7 shrink-0 text-red-800" aria-hidden="true" />
         <div>
-          <h2 className="text-lg font-black text-destructive">🚨 Alerta crítica: Urgencia en curso</h2>
+          <h2 className="text-lg font-black text-red-800">🚨 Alerta crítica: Urgencia en curso</h2>
           <p className="mt-1 text-xs font-semibold text-foreground">
             Se ha alertado al contacto de confianza y activado el protocolo de cercanía. Contacte inmediatamente con{" "}
             {senior}.
@@ -543,7 +572,7 @@ function FamilyHome({ senior, relation }: { senior: string; relation: string }) 
   ) : null;
 
   const reportBlock = latestLog ? (
-    <div className="space-y-2">
+    <div id="family-report-card" className="space-y-2">
       <SituationReportCard
         log={latestLog}
         showExecutiveOnly={isDesktop ? false : !showFullScales}
@@ -557,6 +586,8 @@ function FamilyHome({ senior, relation }: { senior: string; relation: string }) 
       {!isDesktop && latestLog.status === "completada" && (
         <button
           type="button"
+          aria-expanded={showFullScales}
+          aria-controls="family-report-card"
           onClick={() => setShowFullScales((v) => !v)}
           className="tap flex w-full items-center justify-center gap-1.5 rounded-2xl bg-secondary/80 py-2.5 text-xs font-bold text-primary hover:bg-secondary"
         >
@@ -742,7 +773,7 @@ function NgoHome() {
             urgent > 0 ? "border-destructive/40 bg-destructive/10" : "bg-card"
           }`}
         >
-          <span className={`block text-2xl font-black ${urgent > 0 ? "text-destructive" : "text-warning"}`}>
+          <span className={`block text-2xl font-black tabular-nums ${urgent > 0 ? "text-destructive" : "text-amber-800"}`}>
             {open.length}
           </span>
           <span className="block text-xs font-semibold text-muted-foreground">Avisos activos</span>

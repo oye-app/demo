@@ -5,7 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { personDisplayName } from "@/lib/person-presentation";
 
-const DAYS = ["L", "M", "X", "J", "V", "S", "D"];
+const DAYS = [
+  { short: "L", full: "Lunes" },
+  { short: "M", full: "Martes" },
+  { short: "X", full: "Miércoles" },
+  { short: "J", full: "Jueves" },
+  { short: "V", full: "Viernes" },
+  { short: "S", full: "Sábado" },
+  { short: "D", full: "Domingo" },
+] as const;
 
 /** Daily automatic call: OYE calls this person every chosen day at a set hour (Madrid time). */
 export function AutoCall({ name, userId, seniorId }: { name: string; userId: string; seniorId: string }) {
@@ -20,11 +28,14 @@ export function AutoCall({ name, userId, seniorId }: { name: string; userId: str
 
   async function save(patch: { active?: boolean; call_hour?: number; days?: number[] }) {
     setBusy(true);
-    const result = s ? await supabase.from("call_schedules").update(patch).eq("id", s.id)
-      : await supabase.from("call_schedules").insert({ senior_id: seniorId, senior_name: name, created_by: userId, ...patch });
-    setBusy(false);
-    if(result.error) { toast.error("No se pudo guardar la programación."); return; }
-    refresh();
+    try {
+      const result = s ? await supabase.from("call_schedules").update(patch).eq("id", s.id)
+        : await supabase.from("call_schedules").insert({ senior_id: seniorId, senior_name: name, created_by: userId, ...patch });
+      if (result.error) { toast.error("No se pudo guardar la programación."); return; }
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
   }
 
   const on = !!s?.active;
@@ -45,23 +56,23 @@ export function AutoCall({ name, userId, seniorId }: { name: string; userId: str
               : "Programación diaria desatendida"}
           </p>
         </div>
-        <button role="switch" aria-checked={on} aria-label="Llamada automática" disabled={busy || !name.trim()} onClick={() => save({ active: !on })}
-          className={`relative h-8 w-14 shrink-0 rounded-full transition ${on ? "bg-primary" : "bg-muted"}`}>
-          <span className={`absolute top-1 size-6 rounded-full bg-card shadow transition-all ${on ? "left-7" : "left-1"}`} />
+        <button type="button" role="switch" aria-checked={on} aria-label="Llamada automática" disabled={busy || !name.trim()} onClick={() => save({ active: !on })}
+          className={`relative h-8 w-14 shrink-0 rounded-full transition-colors duration-200 ${on ? "bg-primary" : "bg-muted"}`}>
+          <span className={`absolute top-1 size-6 rounded-full bg-card shadow transition-[left] duration-200 ease-out ${on ? "left-7" : "left-1"}`} />
         </button>
       </div>
       {on && (
-        <div className="mt-3 space-y-2 border-t pt-3">
-          <div className="flex items-center gap-2">
-            <select aria-label="Hora" value={hour} onChange={(e) => save({ call_hour: Number(e.target.value) })}
-              className="h-9 rounded-lg border bg-card px-2 text-sm font-semibold">
+        <div className="mt-3 space-y-2.5 border-t pt-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <select aria-label="Hora de llamada diaria" value={hour} onChange={(e) => save({ call_hour: Number(e.target.value) })}
+              className="h-10 w-full rounded-lg border bg-card px-2.5 text-sm font-semibold sm:w-auto sm:shrink-0">
               {Array.from({ length: 14 }, (_, i) => i + 8).map((h) => <option key={h} value={h}>{h}:00</option>)}
             </select>
-            <div className="flex flex-1 justify-between">
+            <div className="grid min-w-0 flex-1 grid-cols-7 gap-1">
               {DAYS.map((d, i) => { const n = i + 1; const sel = days.includes(n); return (
-                <button key={d} aria-pressed={sel} aria-label={`Día ${d}`}
+                <button type="button" key={d.short} aria-pressed={sel} aria-label={d.full}
                   onClick={() => { const nd = sel ? days.filter((x) => x !== n) : [...days, n].sort(); if (nd.length) save({ days: nd }); }}
-                  className={`tap size-10 rounded-full text-sm font-bold ${sel ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-card"}`}>{d}</button>
+                  className={`tap flex h-10 w-full items-center justify-center rounded-full text-sm font-bold ${sel ? "bg-primary text-primary-foreground" : "border border-border/70 bg-card text-foreground shadow-card"}`}>{d.short}</button>
               ); })}
             </div>
           </div>

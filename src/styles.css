@@ -53,14 +53,14 @@
   --secondary: oklch(0.93 0.03 240);
   --secondary-foreground: oklch(0.35 0.12 252);
   --muted: oklch(0.94 0.02 240);
-  --muted-foreground: oklch(0.48 0.04 255);
+  --muted-foreground: oklch(0.41 0.045 255);
   --accent: oklch(0.93 0.03 240);
   --accent-foreground: oklch(0.35 0.12 252);
-  --success: oklch(0.62 0.14 155);
+  --success: oklch(0.47 0.14 155);
   --success-foreground: oklch(1 0 0);
   --warning: oklch(0.8 0.15 75);
   --warning-foreground: oklch(0.3 0.06 60);
-  --destructive: oklch(0.58 0.21 27);
+  --destructive: oklch(0.5 0.21 27);
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.9 0.025 240);
   --input: oklch(0.9 0.025 240);
@@ -79,6 +79,17 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
   }
 }
 
@@ -89,9 +100,30 @@
   box-shadow: var(--shadow-cta);
 }
 @utility tap {
-  transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  transition-property: transform, box-shadow, background-color, border-color, color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
   &:active {
     transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ring,
+  .animate-rise,
+  .animate-splash-in,
+  .animate-pulse,
+  .animate-ping,
+  .animate-spin {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+  .tap:active {
+    transform: none !important;
   }
 }
 

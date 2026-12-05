@@ -12,26 +12,26 @@ const TIER_STYLES: Record<
   { badge: string; bar: string; ring: string; label: string }
 > = {
   CRITICO: {
-    badge: "bg-rose-600 text-white",
+    badge: "bg-rose-700 text-white",
     bar: "bg-rose-600",
     ring: "border-rose-200 bg-rose-50/40",
     label: "Riesgo Crítico",
   },
   ELEVADO: {
-    badge: "bg-amber-600 text-white",
-    bar: "bg-amber-500",
+    badge: "bg-amber-700 text-white",
+    bar: "bg-amber-600",
     ring: "border-amber-200 bg-amber-50/40",
     label: "Riesgo Elevado",
   },
   VIGILANCIA: {
-    badge: "bg-sky-600 text-white",
-    bar: "bg-sky-500",
+    badge: "bg-sky-700 text-white",
+    bar: "bg-sky-600",
     ring: "border-sky-200 bg-sky-50/40",
     label: "En Vigilancia",
   },
   ESTABLE: {
-    badge: "bg-emerald-600 text-white",
-    bar: "bg-emerald-500",
+    badge: "bg-emerald-700 text-white",
+    bar: "bg-emerald-600",
     ring: "border-emerald-200 bg-emerald-50/30",
     label: "Estable",
   },
@@ -52,12 +52,12 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-1.5">
-            <ShieldAlert className="w-4 h-4 text-slate-700" />
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+            <ShieldAlert className="w-4 h-4 text-slate-700" aria-hidden="true" />
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
               Radar Predictivo de Riesgo · {seniorName}
-            </h4>
+            </h3>
           </div>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-[11px] text-slate-600 mt-0.5">
             Score explicable 0–100 basado en historial clínico, biometría vocal y brechas de seguimiento.
           </p>
         </div>
@@ -79,7 +79,7 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
       <div className="space-y-1">
         <div className="h-2.5 w-full rounded-full bg-white/90 border border-slate-200 overflow-hidden">
           <div
-            className={`h-full transition-all duration-300 ${style.bar}`}
+            className={`h-full transition-[width] duration-300 ease-out ${style.bar}`}
             style={{ width: `${Math.max(4, radar.score)}%` }}
           />
         </div>
