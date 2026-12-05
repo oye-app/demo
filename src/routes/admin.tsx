@@ -230,8 +230,9 @@ const MOODS: { key: Mood; label: string; dot: string; chip: string }[] = [
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 
 function Summary({ go }: { go: (t: Tab) => void }) {
+  const [hideDemo, setHideDemo] = useState(true);
   const [data, setData] = useState<{
-    seniors: { id: string; name: string; active: boolean }[];
+    seniors: { id: string; name: string; active: boolean; is_demo?: boolean }[];
     volunteers: number;
     checks: { senior_id: string; mood: Mood; created_at: string }[];
     refs: { status: string; kind: string; referrer_name: string; referrer_code: string; via_code: string }[];
@@ -241,7 +242,7 @@ function Summary({ go }: { go: (t: Tab) => void }) {
   useEffect(() => {
     const since = new Date(Date.now() - 6 * 864e5); since.setHours(0, 0, 0, 0);
     Promise.all([
-      supabase.from("seniors").select("id, name, active"),
+      supabase.from("seniors").select("id, name, active, is_demo"),
       supabase.from("volunteers").select("id", { count: "exact", head: true }).eq("available", true),
       supabase.from("check_ins").select("senior_id, mood, created_at").gte("created_at", since.toISOString()).order("created_at", { ascending: false }),
       supabase.from("referrals").select("status, kind, referrer_name, referrer_code, via_code"),
@@ -253,7 +254,9 @@ function Summary({ go }: { go: (t: Tab) => void }) {
 
   if (!data) return <p className="py-10 text-center text-muted-foreground">Cargando…</p>;
 
-  const active = data.seniors.filter((s) => s.active);
+  const hasReal = data.seniors.some((s) => s.is_demo === false);
+  const visibleSeniors = hasReal && hideDemo ? data.seniors.filter((s) => s.is_demo === false) : data.seniors;
+  const active = visibleSeniors.filter((s) => s.active);
   const today = startOfToday().getTime();
   const latestToday = new Map<string, Mood>();
   for (const c of data.checks) if (new Date(c.created_at).getTime() >= today && !latestToday.has(c.senior_id)) latestToday.set(c.senior_id, c.mood);
@@ -287,7 +290,18 @@ function Summary({ go }: { go: (t: Tab) => void }) {
   return (
     <div className="space-y-4">
       <section className="rounded-3xl bg-card p-5 shadow-card" aria-label="Actividad">
-        <h2 className="font-bold">Actividad</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-bold">Actividad</h2>
+          {hasReal && (
+            <button
+              type="button"
+              onClick={() => setHideDemo((v) => !v)}
+              className="rounded-full border bg-secondary px-3 py-1 text-[11px] font-bold text-primary hover:bg-secondary/80"
+            >
+              {hideDemo ? "Mostrando solo reales (ver demo)" : "Incluyendo registros demo (filtrar reales)"}
+            </button>
+          )}
+        </div>
         <div className="mt-3 grid grid-cols-3 gap-2 text-center">
           {[["Llamadas", act.calls, `${act.callsToday} hoy`], ["Visitas hechas", act.visits, `${act.visitsToday} hoy`], ["Recomendaciones", act.refs, `${act.refsAccepted} dadas de alta`]].map(([l, n, sub]) => (
             <div key={l as string} className="rounded-2xl bg-secondary p-3">
@@ -384,11 +398,22 @@ function Referrals({ onChange }: { onChange: () => void }) {
   }
   useEffect(() => { load(); }, [show]);
 
+  async function resolveDefaultOrgId(): Promise<string | null> {
+    const { data } = await supabase
+      .from("organizations")
+      .select("id")
+      .order("legacy_id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    return data?.id ?? null;
+  }
+
   async function accept(r: Ref) {
+    const orgId = await resolveDefaultOrgId();
     const ins =
       r.kind === "senior"
-        ? await supabase.from("seniors").insert({ name: r.person_name, age: r.person_age, phone: r.person_phone, family_contact: [r.referrer_name, r.referrer_phone].filter(Boolean).join(" · "), notes: r.relation ? `Recomendado: ${r.relation}` : "" })
-        : await supabase.from("volunteers").insert({ name: r.person_name, phone: r.person_phone, neighborhood: r.neighborhood });
+        ? await supabase.from("seniors").insert({ name: r.person_name, age: r.person_age, phone: r.person_phone, org_id: orgId, is_demo: false, consent_at: new Date().toISOString(), consent_by: "admin_referral", consent_version: "rgpd-v1", family_contact: [r.referrer_name, r.referrer_phone].filter(Boolean).join(" · "), notes: r.relation ? `Recomendado: ${r.relation}` : "" })
+        : await supabase.from("volunteers").insert({ name: r.person_name, phone: r.person_phone, neighborhood: r.neighborhood, org_id: orgId, is_demo: false });
     if (ins.error) { toast.error("No se pudo dar de alta."); return; }
     await supabase.from("referrals").update({ status: "accepted" }).eq("id", r.id);
     toast.success(r.kind === "senior" ? `${r.person_name} ya recibe llamadas` : `${r.person_name} ya es voluntario`);
@@ -459,11 +484,12 @@ const fields: Record<"seniors" | "volunteers", Field[]> = {
   ],
 };
 
-type Row = { id: string; name: string; age?: number | null; phone?: string; [k: string]: unknown };
+type Row = { id: string; name: string; age?: number | null; phone?: string; is_demo?: boolean; [k: string]: unknown };
 
 function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<Row[]>([]);
+  const [hideDemo, setHideDemo] = useState(true);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [moods, setMoods] = useState<Record<string, Mood>>({});
 
@@ -486,10 +512,31 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
   useEffect(() => { load(); setEditing(null); }, [kind]);
 
   async function save(values: Record<string, unknown>) {
+    let payload = values;
+    if (editing === "new") {
+      const { data: orgRow } = await supabase
+        .from("organizations")
+        .select("id")
+        .order("legacy_id", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      payload = {
+        ...values,
+        org_id: orgRow?.id ?? null,
+        is_demo: false,
+        ...(kind === "seniors"
+          ? {
+              consent_at: new Date().toISOString(),
+              consent_by: "admin_manual",
+              consent_version: "rgpd-v1",
+            }
+          : {}),
+      };
+    }
     const { error } =
       editing === "new"
-        ? await supabase.from(kind).insert(values as never)
-        : await supabase.from(kind).update(values as never).eq("id", (editing as Row).id);
+        ? await supabase.from(kind).insert(payload as never)
+        : await supabase.from(kind).update(payload as never).eq("id", (editing as Row).id);
     if (error) { toast.error("No se pudo guardar. Revise los datos."); return; }
     toast.success("Guardado");
     setEditing(null);
@@ -511,18 +558,38 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
   }
 
   const activeKey = kind === "seniors" ? "active" : "available";
+  const hasReal = rows.some((r) => r.is_demo === false);
+  const displayedRows = hasReal && hideDemo ? rows.filter((r) => r.is_demo === false) : rows;
   return (
     <div className="space-y-3">
-      {kind === "seniors" && <p className="text-sm text-muted-foreground">Toque un color para anotar su ánimo de hoy.</p>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {kind === "seniors" && <p className="text-sm text-muted-foreground">Toque un color para anotar su ánimo de hoy.</p>}
+        {hasReal && (
+          <button
+            type="button"
+            onClick={() => setHideDemo((v) => !v)}
+            className="rounded-full border bg-secondary px-3 py-1 text-[11px] font-bold text-primary hover:bg-secondary/80"
+          >
+            {hideDemo ? "Solo reales (mostrar demo)" : "Incluyendo demo (solo reales)"}
+          </button>
+        )}
+      </div>
       <BigButton onClick={() => setEditing("new")}>
         <Plus className="size-5" /> {kind === "seniors" ? "Añadir persona" : "Añadir voluntario"}
       </BigButton>
-      {rows.length === 0 && <p className="py-8 text-center text-muted-foreground">Todavía no hay nadie.</p>}
+      {displayedRows.length === 0 && <p className="py-8 text-center text-muted-foreground">Todavía no hay nadie.</p>}
       <ul className="divide-y rounded-3xl bg-card shadow-card">
-        {rows.map((r) => (
+        {displayedRows.map((r) => (
           <li key={r.id} className="flex items-center gap-2 px-4 py-3">
             <button onClick={() => setEditing(r)} className="min-w-0 flex-1 text-left">
-              <span className="block truncate font-bold">{r.name}{r.age ? `, ${r.age}` : ""}</span>
+              <span className="flex items-center gap-2 truncate font-bold">
+                <span className="truncate">{r.name}{r.age ? `, ${r.age}` : ""}</span>
+                {r.is_demo && (
+                  <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-extrabold text-warning">
+                    DEMO
+                  </span>
+                )}
+              </span>
               <span className="block truncate text-sm text-muted-foreground">
                 {r[activeKey] ? (kind === "seniors" ? "Recibe llamadas" : "Disponible") : "En pausa"}
                 {r.phone ? ` · ${r.phone}` : ""}
@@ -647,6 +714,23 @@ function CoordinatorAccess(){
   const [busy,setBusy]=useState(false);
   async function load(){const [p,c]=await Promise.all([supabase.from("profiles").select("id,full_name").eq("persona","ong"),supabase.from("coordinators").select("user_id")]);setProfiles(p.data??[]);setApproved((c.data??[]).map(x=>x.user_id));}
   useEffect(()=>{void load();},[]);
-  async function toggle(id:string){setBusy(true);const r=approved.includes(id)?await supabase.from("coordinators").delete().eq("user_id",id):await supabase.from("coordinators").insert({user_id:id});setBusy(false);if(r.error){toast.error("No se pudo cambiar el acceso.");return;}void load();}
+  async function toggle(id: string) {
+    setBusy(true);
+    let r;
+    if (approved.includes(id)) {
+      r = await supabase.from("coordinators").delete().eq("user_id", id);
+    } else {
+      const { data: orgRow } = await supabase
+        .from("organizations")
+        .select("id")
+        .order("legacy_id", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      r = await supabase.from("coordinators").insert({ user_id: id, org_id: orgRow?.id ?? null });
+    }
+    setBusy(false);
+    if (r.error) { toast.error("No se pudo cambiar el acceso."); return; }
+    void load();
+  }
   return <section className="mb-5 space-y-3"><h2 className="text-xl font-extrabold">Acceso de coordinación</h2>{profiles.map(p=><div key={p.id} className="flex items-center gap-3"><span className="min-w-0 flex-1 font-semibold">{p.full_name}</span><div><BigButton size="sm" tone="ghost" disabled={busy} onClick={()=>toggle(p.id)}>{approved.includes(p.id)?"Revocar":"Autorizar"}</BigButton></div></div>)}</section>;
 }

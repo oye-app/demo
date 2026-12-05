@@ -186,7 +186,7 @@ export function classifyUrgencyTier(
     row.active_alert_status === "arrived" ||
     row.latest_nivel_alerta === "AMARILLO" ||
     (silentDropDelta !== null && silentDropDelta <= -15) ||
-    (row.latest_ucla_score !== null && row.latest_ucla_score >= 4)
+    (row.latest_ucla_score !== null && row.latest_ucla_score >= 6)
   ) {
     const label =
       row.active_alert_status === "arrived"
@@ -524,7 +524,10 @@ export function parseSeniorCsv(raw: string): { rows: CsvSeniorDraft[]; warnings:
 }
 
 function escapeCsvCell(value: unknown): string {
-  const s = value === null || value === undefined ? "" : String(value);
+  let s = value === null || value === undefined ? "" : String(value);
+  if (/^[\s]*[=+\-@\t\r]/.test(s)) {
+    s = `'${s}`;
+  }
   if (/[",\r\n;]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }
@@ -1413,37 +1416,98 @@ export async function signPayloadHmacSha256(payloadText: string, secret: string)
   return `sha256=${hex}`;
 }
 
+function isPrivateOrReservedIpv4Parts(a: number, b: number, c: number, d: number): boolean {
+  if ([a, b, c, d].some((n) => n < 0 || n > 255 || !Number.isInteger(n))) return true;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
+  if (a === 198 && (b === 18 || b === 19 || b === 51)) return true;
+  if (a === 203 && b === 0 && c === 113) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+function parseIpv6Hextets(raw: string): number[] | null {
+  let addr = raw;
+  const lastColon = addr.lastIndexOf(":");
+  if (lastColon !== -1 && addr.slice(lastColon + 1).includes(".")) {
+    const v4Part = addr.slice(lastColon + 1).match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (!v4Part) return null;
+    const nums = v4Part.slice(1).map(Number);
+    if (nums.some((n) => n < 0 || n > 255)) return null;
+    const v4Hi = ((nums[0]! << 8) | nums[1]!).toString(16);
+    const v4Lo = ((nums[2]! << 8) | nums[3]!).toString(16);
+    addr = `${addr.slice(0, lastColon)}:${v4Hi}:${v4Lo}`;
+  }
+
+  const dblParts = addr.split("::");
+  if (dblParts.length > 2) return null;
+
+  const left = dblParts[0] ? dblParts[0].split(":") : [];
+  if (dblParts.length === 1) {
+    if (left.length !== 8) return null;
+    const parsed = left.map((h) => (/^[0-9a-f]{1,4}$/i.test(h) ? parseInt(h, 16) : NaN));
+    return parsed.some(Number.isNaN) ? null : parsed;
+  }
+
+  const right = dblParts[1] ? dblParts[1].split(":") : [];
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+
+  const full = [...left, ...Array(missing).fill("0"), ...right];
+  if (full.length !== 8) return null;
+  const parsed = full.map((h) => (/^[0-9a-f]{1,4}$/i.test(h) ? parseInt(h, 16) : NaN));
+  return parsed.some(Number.isNaN) ? null : parsed;
+}
+
 export function isPrivateOrReservedIp(ipRaw: string): boolean {
   const ip = ipRaw.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
   if (!ip) return true;
 
   const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (v4) {
-    const a = Number(v4[1]);
-    const b = Number(v4[2]);
-    const c = Number(v4[3]);
-    const d = Number(v4[4]);
-    if ([a, b, c, d].some((n) => n < 0 || n > 255)) return true;
-    if (a === 0 || a === 10 || a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    if (a === 192 && b === 0 && (c === 0 || c === 2)) return true;
-    if (a === 198 && (b === 18 || b === 19 || b === 51)) return true;
-    if (a === 203 && b === 0 && c === 113) return true;
-    if (a >= 224) return true;
-    return false;
+    return isPrivateOrReservedIpv4Parts(Number(v4[1]), Number(v4[2]), Number(v4[3]), Number(v4[4]));
   }
 
   if (ip.includes(":")) {
-    if (ip === "::" || ip === "::1") return true;
-    if (ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd") || ip.startsWith("ff")) return true;
-    if (ip.startsWith("::ffff:")) return true;
+    const h = parseIpv6Hextets(ip);
+    if (!h) return true; // Fail closed on malformed IPv6
+
+    const isAllZeroPrefix6 = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0;
+    // ::/128 unspecified or ::1/128 loopback or ::/96 IPv4-compatible
+    if (isAllZeroPrefix6 && h[5] === 0) return true;
+    // ::ffff:0:0/96 IPv4-mapped (check embedded IPv4)
+    if (isAllZeroPrefix6 && h[5] === 0xffff) {
+      const a = (h[6]! >>> 8) & 0xff;
+      const b = h[6]! & 0xff;
+      const c = (h[7]! >>> 8) & 0xff;
+      const d = h[7]! & 0xff;
+      return isPrivateOrReservedIpv4Parts(a, b, c, d);
+    }
+    // 64:ff9b::/96 or 64:ff9b:1::/48 NAT64
+    if (h[0] === 0x0064 && h[1] === 0xff9b && (h[2] === 0x0001 || (h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0))) {
+      return true;
+    }
+    // 100::/64 Discard-only
+    if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) return true;
+    // 2001::/32 Teredo & 2001:db8::/32 documentation
+    if (h[0] === 0x2001 && (h[1] === 0 || h[1] === 0x0db8)) return true;
+    // 2002::/16 6to4
+    if (h[0] === 0x2002) return true;
+    // fc00::/7 Unique local address
+    if ((h[0]! & 0xfe00) === 0xfc00) return true;
+    // fe80::/10 Link-local & fec0::/10 deprecated site-local
+    if ((h[0]! & 0xffc0) === 0xfe80 || (h[0]! & 0xffc0) === 0xfec0) return true;
+    // ff00::/8 Multicast
+    if ((h[0]! & 0xff00) === 0xff00) return true;
+
     return false;
   }
 
-  return false;
+  return true;
 }
 
 export function validateWebhookTargetUrl(rawUrl: string): { ok: true; url: URL } | { ok: false; reason: string } {
@@ -1475,7 +1539,8 @@ export function validateWebhookTargetUrl(rawUrl: string): { ok: true; url: URL }
   ) {
     return { ok: false, reason: "Host local o interno bloqueado por seguridad SSRF." };
   }
-  if (isPrivateOrReservedIp(host)) {
+  const isIpLiteral = host.includes(":") || /^\d+\.\d+\.\d+\.\d+$/.test(host);
+  if (isIpLiteral && isPrivateOrReservedIp(host)) {
     return { ok: false, reason: "IP privada o reservada bloqueada por seguridad SSRF." };
   }
   if (!host.includes(":")) {

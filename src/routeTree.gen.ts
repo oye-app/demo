@@ -14,7 +14,9 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as BienvenidaRouteImport } from './routes/bienvenida'
 import { Route as ConsolaRouteImport } from './routes/consola'
 import { Route as EmpresasRouteImport } from './routes/empresas'
+import { Route as PrivacidadRouteImport } from './routes/privacidad'
 import { Route as RecomendarRouteImport } from './routes/recomendar'
+import { Route as TerminosRouteImport } from './routes/terminos'
 import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/index'
 import { Route as AuthenticatedAvisosRouteImport } from './routes/_authenticated/avisos'
 import { Route as AuthenticatedHistorialRouteImport } from './routes/_authenticated/historial'
@@ -50,9 +52,19 @@ const EmpresasRoute = EmpresasRouteImport.update({
   path: '/empresas',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacidadRoute = PrivacidadRouteImport.update({
+  id: '/privacidad',
+  path: '/privacidad',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RecomendarRoute = RecomendarRouteImport.update({
   id: '/recomendar',
   path: '/recomendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TerminosRoute = TerminosRouteImport.update({
+  id: '/terminos',
+  path: '/terminos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedIndexRoute = AuthenticatedIndexRouteImport.update({
@@ -112,7 +124,9 @@ export interface FileRoutesByFullPath {
   '/bienvenida': typeof BienvenidaRoute
   '/consola': typeof ConsolaRoute
   '/empresas': typeof EmpresasRoute
+  '/privacidad': typeof PrivacidadRoute
   '/recomendar': typeof RecomendarRoute
+  '/terminos': typeof TerminosRoute
   '/avisos': typeof AuthenticatedAvisosRoute
   '/historial': typeof AuthenticatedHistorialRoute
   '/llamada': typeof AuthenticatedLlamadaRoute
@@ -128,7 +142,9 @@ export interface FileRoutesByTo {
   '/bienvenida': typeof BienvenidaRoute
   '/consola': typeof ConsolaRoute
   '/empresas': typeof EmpresasRoute
+  '/privacidad': typeof PrivacidadRoute
   '/recomendar': typeof RecomendarRoute
+  '/terminos': typeof TerminosRoute
   '/avisos': typeof AuthenticatedAvisosRoute
   '/historial': typeof AuthenticatedHistorialRoute
   '/llamada': typeof AuthenticatedLlamadaRoute
@@ -147,7 +163,9 @@ export interface FileRoutesById {
   '/bienvenida': typeof BienvenidaRoute
   '/consola': typeof ConsolaRoute
   '/empresas': typeof EmpresasRoute
+  '/privacidad': typeof PrivacidadRoute
   '/recomendar': typeof RecomendarRoute
+  '/terminos': typeof TerminosRoute
   '/_authenticated/avisos': typeof AuthenticatedAvisosRoute
   '/_authenticated/historial': typeof AuthenticatedHistorialRoute
   '/_authenticated/llamada': typeof AuthenticatedLlamadaRoute
@@ -167,7 +185,9 @@ export interface FileRouteTypes {
     | '/bienvenida'
     | '/consola'
     | '/empresas'
+    | '/privacidad'
     | '/recomendar'
+    | '/terminos'
     | '/avisos'
     | '/historial'
     | '/llamada'
@@ -183,7 +203,9 @@ export interface FileRouteTypes {
     | '/bienvenida'
     | '/consola'
     | '/empresas'
+    | '/privacidad'
     | '/recomendar'
+    | '/terminos'
     | '/avisos'
     | '/historial'
     | '/llamada'
@@ -201,7 +223,9 @@ export interface FileRouteTypes {
     | '/bienvenida'
     | '/consola'
     | '/empresas'
+    | '/privacidad'
     | '/recomendar'
+    | '/terminos'
     | '/_authenticated/avisos'
     | '/_authenticated/historial'
     | '/_authenticated/llamada'
@@ -220,7 +244,9 @@ export interface RootRouteChildren {
   BienvenidaRoute: typeof BienvenidaRoute
   ConsolaRoute: typeof ConsolaRoute
   EmpresasRoute: typeof EmpresasRoute
+  PrivacidadRoute: typeof PrivacidadRoute
   RecomendarRoute: typeof RecomendarRoute
+  TerminosRoute: typeof TerminosRoute
   ApiStartCallRoute: typeof ApiStartCallRoute
   ApiConsoleWebhookTestRoute: typeof ApiConsoleWebhookTestRoute
   ApiPublicCallLogsRoute: typeof ApiPublicCallLogsRoute
@@ -264,11 +290,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EmpresasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacidad': {
+      id: '/privacidad'
+      path: '/privacidad'
+      fullPath: '/privacidad'
+      preLoaderRoute: typeof PrivacidadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recomendar': {
       id: '/recomendar'
       path: '/recomendar'
       fullPath: '/recomendar'
       preLoaderRoute: typeof RecomendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terminos': {
+      id: '/terminos'
+      path: '/terminos'
+      fullPath: '/terminos'
+      preLoaderRoute: typeof TerminosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/': {
@@ -371,7 +411,9 @@ const rootRouteChildren: RootRouteChildren = {
   BienvenidaRoute: BienvenidaRoute,
   ConsolaRoute: ConsolaRoute,
   EmpresasRoute: EmpresasRoute,
+  PrivacidadRoute: PrivacidadRoute,
   RecomendarRoute: RecomendarRoute,
+  TerminosRoute: TerminosRoute,
   ApiStartCallRoute: ApiStartCallRoute,
   ApiConsoleWebhookTestRoute: ApiConsoleWebhookTestRoute,
   ApiPublicCallLogsRoute: ApiPublicCallLogsRoute,

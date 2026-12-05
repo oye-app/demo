@@ -34,7 +34,7 @@ export type Database = {
           signals: string[]
           status: string
           summary: string
-          transcript: Json
+          transcript: NonNullable<Json>
           trend: string
           updated_at: string
           visit_note: string
@@ -42,11 +42,12 @@ export type Database = {
           volunteer_id: string | null
           volunteer_name: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string | null
           arrived_at?: string | null
           created_at?: string
-          created_by: string
+          created_by?: string
           duration_min?: number
           family_notified?: boolean
           id?: string
@@ -61,7 +62,7 @@ export type Database = {
           signals?: string[]
           status?: string
           summary?: string
-          transcript?: Json
+          transcript?: NonNullable<Json>
           trend?: string
           updated_at?: string
           visit_note?: string
@@ -88,7 +89,7 @@ export type Database = {
           signals?: string[]
           status?: string
           summary?: string
-          transcript?: Json
+          transcript?: NonNullable<Json>
           trend?: string
           updated_at?: string
           visit_note?: string
@@ -112,6 +113,7 @@ export type Database = {
           locked_until: string | null
           paused_reason: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           locked_until?: string | null
@@ -149,8 +151,9 @@ export type Database = {
           report: Json | null
           status: string
           telefono_usuario: string | null
-          transcript_turns: Json
+          transcript_turns: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           acepta_llamada?: boolean | null
           acepta_llamadas_diarias?: boolean | null
@@ -175,7 +178,7 @@ export type Database = {
           report?: Json | null
           status?: string
           telefono_usuario?: string | null
-          transcript_turns?: Json
+          transcript_turns?: NonNullable<Json>
         }
         Update: {
           acepta_llamada?: boolean | null
@@ -201,7 +204,7 @@ export type Database = {
           report?: Json | null
           status?: string
           telefono_usuario?: string | null
-          transcript_turns?: Json
+          transcript_turns?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -218,6 +221,7 @@ export type Database = {
           senior_id: string | null
           senior_name: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           call_hour?: number
@@ -267,6 +271,7 @@ export type Database = {
           senior_id: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           alert_id?: string | null
           author_id?: string | null
@@ -295,7 +300,52 @@ export type Database = {
           senior_id?: string
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "care_interventions_alert_id_fkey"
+            columns: ["alert_id"]
+            isOneToOne: false
+            referencedRelation: "alerts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "care_interventions_senior_id_fkey"
+            columns: ["senior_id"]
+            isOneToOne: false
+            referencedRelation: "seniors"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      check_ins: {
+        Row: {
+          created_at: string
+          id: string
+          mood: string
+          senior_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          mood: string
+          senior_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mood?: string
+          senior_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "check_ins_senior_id_fkey"
+            columns: ["senior_id"]
+            isOneToOne: false
+            referencedRelation: "seniors"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       community_resources: {
         Row: {
@@ -311,6 +361,7 @@ export type Database = {
           org_id: string | null
           schedule: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category?: string
@@ -337,33 +388,12 @@ export type Database = {
           org_id?: string | null
           schedule?: string
         }
-        Relationships: []
-      }
-      check_ins: {
-        Row: {
-          created_at: string
-          id: string
-          mood: string
-          senior_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          mood: string
-          senior_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          mood?: string
-          senior_id?: string
-        }
         Relationships: [
           {
-            foreignKeyName: "check_ins_senior_id_fkey"
-            columns: ["senior_id"]
+            foreignKeyName: "community_resources_org_id_fkey"
+            columns: ["org_id"]
             isOneToOne: false
-            referencedRelation: "seniors"
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -371,23 +401,36 @@ export type Database = {
       coordinators: {
         Row: {
           created_at: string
+          org_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
+          org_id?: string | null
           user_id: string
         }
         Update: {
           created_at?: string
+          org_id?: string | null
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "coordinators_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       demo_members: {
         Row: {
           kind: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           kind: string
           user_id: string
@@ -410,6 +453,7 @@ export type Database = {
           senior_id: string | null
           senior_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -417,7 +461,7 @@ export type Database = {
           q1: number
           q2: number
           q3: number
-          score?: number | null
+          score?: never
           senior_id?: string | null
           senior_name: string
         }
@@ -428,7 +472,7 @@ export type Database = {
           q1?: number
           q2?: number
           q3?: number
-          score?: number | null
+          score?: never
           senior_id?: string | null
           senior_name?: string
         }
@@ -451,6 +495,7 @@ export type Database = {
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           email?: string
           id?: number
@@ -482,6 +527,7 @@ export type Database = {
           sector: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           daily_rate_eur?: number
@@ -510,6 +556,8 @@ export type Database = {
       }
       person_links: {
         Row: {
+          consent_at: string | null
+          consent_version: string
           created_at: string
           id: string
           relation: string
@@ -522,7 +570,10 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
+          consent_at?: string | null
+          consent_version?: string
           created_at?: string
           id?: string
           relation?: string
@@ -536,6 +587,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          consent_at?: string | null
+          consent_version?: string
           created_at?: string
           id?: string
           relation?: string
@@ -570,6 +623,7 @@ export type Database = {
           senior_relation: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           full_name: string
@@ -611,6 +665,7 @@ export type Database = {
           status: string
           via_code: string
         }
+        ComputedFields: never
         Insert: {
           consent?: boolean
           created_at?: string
@@ -658,6 +713,7 @@ export type Database = {
           senior_name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           appointments?: string
           birthday?: string
@@ -697,6 +753,10 @@ export type Database = {
           active: boolean
           address: string
           age: number | null
+          consent_at: string | null
+          consent_by: string
+          consent_revoked_at: string | null
+          consent_version: string
           created_at: string
           family_contact: string
           id: string
@@ -708,10 +768,15 @@ export type Database = {
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           address?: string
           age?: number | null
+          consent_at?: string | null
+          consent_by?: string
+          consent_revoked_at?: string | null
+          consent_version?: string
           created_at?: string
           family_contact?: string
           id?: string
@@ -727,6 +792,10 @@ export type Database = {
           active?: boolean
           address?: string
           age?: number | null
+          consent_at?: string | null
+          consent_by?: string
+          consent_revoked_at?: string | null
+          consent_version?: string
           created_at?: string
           family_contact?: string
           id?: string
@@ -738,7 +807,15 @@ export type Database = {
           phone?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "seniors_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -746,6 +823,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -770,6 +848,7 @@ export type Database = {
           phone: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           available?: boolean
           created_at?: string
@@ -792,7 +871,15 @@ export type Database = {
           phone?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "volunteers_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -811,21 +898,248 @@ export type Database = {
         Args: { _id: string; _note?: string }
         Returns: boolean
       }
+      console_batch_upsert_seniors: {
+        Args: { _rows: Json }
+        Returns: {
+          inserted_count: number
+          updated_count: number
+        }[]
+      }
+      console_census_snapshot: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          active_alert_created_at: string
+          active_alert_id: string
+          active_alert_memory_note: string
+          active_alert_mood: string
+          active_alert_need: string
+          active_alert_signals: string[]
+          active_alert_status: string
+          active_alert_summary: string
+          active_alert_volunteer_id: string
+          active_alert_volunteer_name: string
+          age: number
+          amber_red_7d: number
+          appointments: string
+          avg_global_pct_7d: number
+          birthday: string
+          calls_7d: number
+          family_contact: string
+          green_7d: number
+          is_demo: boolean
+          key_contact_name: string
+          key_contact_phone: string
+          latest_adherencia: string
+          latest_anillo: string
+          latest_call_at: string
+          latest_call_id: string
+          latest_call_status: string
+          latest_cita: string
+          latest_duracion_seg: number
+          latest_global_pct: number
+          latest_headline: string
+          latest_latencia_seg: number
+          latest_nivel_alerta: string
+          latest_palabras_resp: number
+          latest_riqueza_lexica: number
+          latest_summary: string
+          latest_tendencia: string
+          latest_ucla_score: number
+          latest_vocal_estado: string
+          latest_yesavage_score: number
+          meds: string
+          name: string
+          neighborhood: string
+          notes: string
+          phone: string
+          prev_global_pct: number
+          schedule_active: boolean
+          schedule_call_hour: number
+          schedule_days: number[]
+          schedule_last_error: string
+          schedule_last_run_on: string
+          senior_id: string
+          visits_30d: number
+        }[]
+      }
+      console_cohort_summary: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active_schedules: number
+          avg_dispatch_min: number
+          avg_global_pct_30d: number
+          avg_riqueza_lexica_30d: number
+          avg_ucla_30d: number
+          avg_yesavage_30d: number
+          calls_30d: number
+          dispatched_active: number
+          filter_green_pct: number
+          green_calls_30d: number
+          med_confirmed_30d: number
+          med_evaluated_30d: number
+          no_answer_open: number
+          open_alerts: number
+          paused_schedules: number
+          silent_deterioration_count: number
+          total_seniors: number
+          visits_30d: number
+        }[]
+      }
+      console_dispatch_volunteer: {
+        Args: {
+          _alert_id: string
+          _dispatch_note?: string
+          _volunteer_id?: string
+          _volunteer_name?: string
+        }
+        Returns: boolean
+      }
+      console_get_senior_dossier: {
+        Args: { _senior_id: string }
+        Returns: Json
+      }
+      console_list_community_resources: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          category: string
+          contact: string
+          created_at: string
+          description: string
+          id: string
+          is_demo: boolean
+          name: string
+          neighborhood: string
+          org_id: string | null
+          schedule: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "community_resources"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      console_log_intervention: {
+        Args: {
+          _alert_id?: string
+          _category?: string
+          _details?: string
+          _outcome?: string
+          _ring?: number
+          _senior_id: string
+          _title?: string
+        }
+        Returns: string
+      }
+      console_my_organization: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          daily_rate_eur: number
+          id: string
+          name: string
+          neighborhood: string
+          sector: string
+        }[]
+      }
+      console_qa_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          deterministic_count: number
+          false_negative_count: number
+          false_positive_count: number
+          llm_calls_count: number
+          pending_qa_count: number
+          precision_pct: number
+          simulated_count: number
+          total_live_calls: number
+          verified_count: number
+        }[]
+      }
+      console_reopen_alert: { Args: { _alert_id: string }; Returns: boolean }
+      console_submit_call_qa: {
+        Args: { _call_id: string; _qa_note?: string; _qa_status: string }
+        Returns: boolean
+      }
+      console_toggle_schedule_pause: {
+        Args: { _call_hour?: number; _paused: boolean; _senior_id: string }
+        Returns: boolean
+      }
+      console_update_senior_profile: {
+        Args: {
+          _age?: number
+          _appointments?: string
+          _birthday?: string
+          _family_contact?: string
+          _key_contact_name?: string
+          _key_contact_phone?: string
+          _meds?: string
+          _neighborhood?: string
+          _notes?: string
+          _phone?: string
+          _schedule_active?: boolean
+          _schedule_call_hour?: number
+          _schedule_days?: number[]
+          _senior_id: string
+        }
+        Returns: boolean
+      }
+      console_upsert_community_resource: {
+        Args: {
+          _category?: string
+          _contact?: string
+          _description?: string
+          _name: string
+          _neighborhood?: string
+          _schedule?: string
+        }
+        Returns: string
+      }
+      console_upsert_volunteer: {
+        Args: {
+          _available?: boolean
+          _id?: string
+          _name?: string
+          _neighborhood?: string
+          _phone?: string
+        }
+        Returns: string
+      }
+      console_volunteers_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active_visits: number
+          available: boolean
+          completed_30d: number
+          id: string
+          last_visit_at: string
+          name: string
+          neighborhood: string
+          phone: string
+          source: string
+        }[]
+      }
       demo_people: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           age: number
           name: string
         }[]
       }
-      demo_volunteer: { Args: never; Returns: string }
+      demo_volunteer: { Args: Record<PropertyKey, never>; Returns: string }
       eligible_alert: {
         Args: {
-          _a: Database["public"]["Tables"]["alerts"]["Row"]
+          _a: Omit<
+            Database["public"]["Tables"]["alerts"]["Row"],
+            Database["public"]["Tables"]["alerts"]["ComputedFields"]
+          >
           _uid: string
         }
         Returns: boolean
       }
+      erase_senior_rgpd_data: { Args: { _senior_id: string }; Returns: boolean }
+      export_senior_rgpd_data: { Args: { _senior_id: string }; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -833,219 +1147,8 @@ export type Database = {
         }
         Returns: boolean
       }
-      is_ong: { Args: { _uid: string }; Returns: boolean }
       is_console_operator: { Args: { _uid?: string }; Returns: boolean }
-      operator_is_demo_scope: { Args: { _uid?: string }; Returns: boolean }
-      console_batch_upsert_seniors: {
-        Args: { _rows: Json }
-        Returns: { inserted_count: number; updated_count: number }[]
-      }
-      console_census_snapshot: {
-        Args: never
-        Returns: {
-          senior_id: string
-          name: string
-          age: number | null
-          phone: string
-          neighborhood: string
-          family_contact: string
-          active: boolean
-          notes: string
-          is_demo: boolean
-          key_contact_name: string
-          key_contact_phone: string
-          meds: string
-          appointments: string
-          birthday: string
-          schedule_active: boolean
-          schedule_call_hour: number | null
-          schedule_days: number[] | null
-          schedule_last_run_on: string | null
-          schedule_last_error: string
-          active_alert_id: string | null
-          active_alert_status: string | null
-          active_alert_mood: string | null
-          active_alert_need: string | null
-          active_alert_created_at: string | null
-          active_alert_volunteer_id: string | null
-          active_alert_volunteer_name: string | null
-          active_alert_summary: string | null
-          active_alert_memory_note: string | null
-          active_alert_signals: string[] | null
-          latest_call_id: string | null
-          latest_call_status: string | null
-          latest_call_at: string | null
-          latest_nivel_alerta: string | null
-          latest_global_pct: number | null
-          latest_duracion_seg: number | null
-          latest_headline: string
-          latest_summary: string
-          latest_ucla_score: number | null
-          latest_yesavage_score: number | null
-          latest_adherencia: string
-          latest_vocal_estado: string
-          latest_riqueza_lexica: number | null
-          latest_palabras_resp: number | null
-          latest_latencia_seg: number | null
-          latest_tendencia: string
-          latest_anillo: string
-          latest_cita: string
-          calls_7d: number
-          green_7d: number
-          amber_red_7d: number
-          avg_global_pct_7d: number | null
-          prev_global_pct: number | null
-          visits_30d: number
-        }[]
-      }
-      console_cohort_summary: {
-        Args: never
-        Returns: {
-          total_seniors: number
-          active_schedules: number
-          paused_schedules: number
-          open_alerts: number
-          no_answer_open: number
-          dispatched_active: number
-          calls_30d: number
-          green_calls_30d: number
-          filter_green_pct: number | null
-          visits_30d: number
-          avg_dispatch_min: number | null
-          avg_global_pct_30d: number | null
-          avg_ucla_30d: number | null
-          avg_yesavage_30d: number | null
-          med_confirmed_30d: number
-          med_evaluated_30d: number
-          avg_riqueza_lexica_30d: number | null
-          silent_deterioration_count: number
-        }[]
-      }
-      console_dispatch_volunteer: {
-        Args: {
-          _alert_id: string
-          _volunteer_id?: string | null
-          _volunteer_name?: string
-          _dispatch_note?: string
-        }
-        Returns: boolean
-      }
-      console_reopen_alert: {
-        Args: { _alert_id: string }
-        Returns: boolean
-      }
-      console_toggle_schedule_pause: {
-        Args: { _senior_id: string; _paused: boolean; _call_hour?: number }
-        Returns: boolean
-      }
-      console_upsert_volunteer: {
-        Args: {
-          _id?: string | null
-          _name?: string
-          _phone?: string
-          _neighborhood?: string
-          _available?: boolean
-        }
-        Returns: string | null
-      }
-      console_volunteers_overview: {
-        Args: never
-        Returns: {
-          id: string
-          name: string
-          phone: string
-          neighborhood: string
-          available: boolean
-          source: string
-          active_visits: number
-          completed_30d: number
-          last_visit_at: string | null
-        }[]
-      }
-      console_get_senior_dossier: {
-        Args: { _senior_id: string }
-        Returns: Json
-      }
-      console_list_community_resources: {
-        Args: never
-        Returns: {
-          id: string
-          org_id: string | null
-          name: string
-          category: string
-          neighborhood: string
-          schedule: string
-          contact: string
-          description: string
-          is_demo: boolean
-          active: boolean
-          created_at: string
-        }[]
-      }
-      console_log_intervention: {
-        Args: {
-          _senior_id: string
-          _category?: string
-          _ring?: number
-          _title?: string
-          _details?: string
-          _outcome?: string
-          _alert_id?: string | null
-        }
-        Returns: string | null
-      }
-      console_update_senior_profile: {
-        Args: {
-          _senior_id: string
-          _phone?: string | null
-          _age?: number | null
-          _neighborhood?: string | null
-          _family_contact?: string | null
-          _notes?: string | null
-          _key_contact_name?: string | null
-          _key_contact_phone?: string | null
-          _meds?: string | null
-          _appointments?: string | null
-          _birthday?: string | null
-          _schedule_active?: boolean | null
-          _schedule_call_hour?: number | null
-          _schedule_days?: number[] | null
-        }
-        Returns: boolean
-      }
-      console_upsert_community_resource: {
-        Args: {
-          _name: string
-          _category?: string
-          _neighborhood?: string
-          _schedule?: string
-          _contact?: string
-          _description?: string
-        }
-        Returns: string | null
-      }
-      console_submit_call_qa: {
-        Args: {
-          _call_id: string
-          _qa_status: string
-          _qa_note?: string
-        }
-        Returns: boolean
-      }
-      console_qa_metrics: {
-        Args: never
-        Returns: {
-          total_live_calls: number
-          simulated_count: number
-          llm_calls_count: number
-          deterministic_count: number
-          verified_count: number
-          false_positive_count: number
-          false_negative_count: number
-          pending_qa_count: number
-          precision_pct: number | null
-        }[]
-      }
+      is_ong: { Args: { _uid: string }; Returns: boolean }
       manage_person: {
         Args: {
           _age?: number
@@ -1057,9 +1160,11 @@ export type Database = {
         }
         Returns: boolean
       }
+      operator_is_demo_scope: { Args: { _uid?: string }; Returns: boolean }
+      operator_org_id: { Args: { _uid?: string }; Returns: string }
       person_edit_details: { Args: { _sid: string }; Returns: Json }
       person_options: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           name: string
@@ -1093,7 +1198,7 @@ export type Database = {
           signals: string[]
           status: string
           summary: string
-          transcript: Json
+          transcript: NonNullable<Json>
           trend: string
           updated_at: string
           visit_note: string

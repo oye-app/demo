@@ -27,7 +27,7 @@ describe("SituationReportCard", () => {
     };
 
     render(<SituationReportCard log={log} />);
-    expect(screen.getByText("Llamando...")).toBeInTheDocument();
+    expect(screen.getByText("Llamando a Carmen...")).toBeInTheDocument();
   });
 
   it("renders 'Urgencia en curso' when status is urgencia_en_curso", () => {
@@ -52,7 +52,7 @@ describe("SituationReportCard", () => {
     };
 
     render(<SituationReportCard log={log} />);
-    expect(screen.getByText(/¡Alerta crítica en la llamada!/i)).toBeInTheDocument();
+    expect(screen.getByText(/¡Alerta crítica detectada en la llamada!/i)).toBeInTheDocument();
   });
 
   it("renders completed report with disclaimers, badges, scales and voy_yo protocol", () => {
@@ -124,8 +124,8 @@ describe("SituationReportCard", () => {
 
     // Checks headline
     expect(screen.getByText("Carmen se siente sola esta semana")).toBeInTheDocument();
-    // Checks mandatory legal disclaimer
-    expect(screen.getByText("Estimación orientativa. No es un diagnóstico.")).toBeInTheDocument();
+    // Checks mandatory legal disclaimer (appears in orientation + scales cards)
+    expect(screen.getAllByText("Estimación orientativa. No es un diagnóstico.").length).toBeGreaterThanOrEqual(1);
     // Checks badges
     expect(screen.getByText("✓ Ha comido caliente")).toBeInTheDocument();
     // Checks voy yo protocol

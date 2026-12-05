@@ -86,6 +86,12 @@ function ProfilePage() {
             <Building2 className="size-5 text-primary" /><span className="flex-1">Consola Web de Coordinación</span><ChevronRight className="size-5 text-muted-foreground" />
           </Link>
         )}
+        <Link to="/privacidad" className="flex items-center gap-3 p-4 font-semibold hover:bg-secondary/40">
+          <UserRound className="size-5 text-primary" /><span className="flex-1">Privacidad, RGPD y Derechos ARSO+</span><ChevronRight className="size-5 text-muted-foreground" />
+        </Link>
+        <Link to="/terminos" className={`flex items-center gap-3 p-4 font-semibold hover:bg-secondary/40 ${isAdmin ? "" : "rounded-b-3xl"}`}>
+          <Settings2 className="size-5 text-primary" /><span className="flex-1">Términos y Aviso No Diagnóstico</span><ChevronRight className="size-5 text-muted-foreground" />
+        </Link>
         {isAdmin && (
           <Link to="/admin" className="flex items-center gap-3 p-4 font-semibold hover:bg-secondary/40 rounded-b-3xl">
             <Settings2 className="size-5 text-primary" /><span className="flex-1">Administración</span><ChevronRight className="size-5 text-muted-foreground" />

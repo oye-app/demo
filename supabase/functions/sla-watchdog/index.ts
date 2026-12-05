@@ -7,6 +7,20 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+async function sha256Equal(a: string, b: string): Promise<boolean> {
+  if (!a || !b) return false;
+  const enc = new TextEncoder();
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const va = new Uint8Array(ha);
+  const vb = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < va.length; i++) diff |= va[i] ^ vb[i];
+  return diff === 0;
+}
+
 function getMadridHourAndDate(now = new Date()): { hour: number; dateKey: string } {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
@@ -37,24 +51,39 @@ Deno.serve(async (req: Request) => {
     const authHeader = req.headers.get("authorization") || "";
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || serviceKey;
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
 
-    if (!supabaseUrl || !serviceKey) {
+    if (!supabaseUrl || !serviceKey || !anonKey) {
       return Response.json({ error: "Supabase runtime config missing" }, { status: 500, headers: corsHeaders });
     }
 
-    let authorized = Boolean(cronSecret && givenCronSecret && cronSecret === givenCronSecret);
+    const isCronAuthorized = Boolean(
+      cronSecret && givenCronSecret && (await sha256Equal(cronSecret, givenCronSecret))
+    );
+
+    let authorized = isCronAuthorized;
+    let userDemoScope: boolean | null = null;
+    let userOrgId: string | null = null;
+
     if (!authorized && authHeader.startsWith("Bearer ")) {
       const token = authHeader.slice(7).trim();
-      if (token.split(".").length === 3 && anonKey) {
+      if (token.split(".").length === 3 && !(await sha256Equal(token, anonKey))) {
         const userSb = createClient(supabaseUrl, anonKey, {
-          global: { headers: { Authorization: `Bearer ${token}` } },
+          global: { headers: { apikey: anonKey, Authorization: `Bearer ${token}` } },
           auth: { persistSession: false, autoRefreshToken: false },
         });
         const { data: uData } = await userSb.auth.getUser(token);
         if (uData?.user) {
           const { data: isOp } = await userSb.rpc("is_console_operator");
-          if (isOp) authorized = true;
+          if (isOp) {
+            authorized = true;
+            const [{ data: demoScope }, { data: orgId }] = await Promise.all([
+              userSb.rpc("operator_is_demo_scope"),
+              userSb.rpc("operator_org_id"),
+            ]);
+            userDemoScope = Boolean(demoScope);
+            userOrgId = typeof orgId === "string" ? orgId : null;
+          }
         }
       }
     }
@@ -69,24 +98,51 @@ Deno.serve(async (req: Request) => {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const dryRun = Boolean(body.dry_run);
     const healStuck = body.heal_stuck_calls !== false;
-    const dispatchRetries = Boolean(body.dispatch_retries);
+    // Demo operators must never dispatch real automated retries via Make/Twilio
+    const dispatchRetries = Boolean(body.dispatch_retries) && userDemoScope !== true;
 
     const sb = createClient(supabaseUrl, serviceKey);
     const now = new Date();
     const { hour: madridHour, dateKey } = getMadridHourAndDate(now);
     const quietHours = madridHour >= 22 || madridHour < 8;
 
-    // 1. Detect & recover calls stuck in 'llamando' / 'analizando' for > 15 minutes
+    if (!isCronAuthorized && userDemoScope === false && !userOrgId) {
+      return Response.json(
+        { error: "Operador sin organización asignada" },
+        { status: 403, headers: corsHeaders }
+      );
+    }
+
+    // Resolve permitted senior IDs for tenant & demo segregation
+    let seniorsQuery = sb.from("seniors").select("id, is_demo, org_id").eq("active", true);
+    if (isCronAuthorized) {
+      seniorsQuery = seniorsQuery.eq("is_demo", false);
+    } else if (userDemoScope === true) {
+      seniorsQuery = seniorsQuery.eq("is_demo", true);
+    } else {
+      seniorsQuery = seniorsQuery.eq("is_demo", false).eq("org_id", userOrgId!);
+    }
+
+    const { data: scopedSeniors } = await seniorsQuery.limit(1000);
+    const scopedIds = (scopedSeniors ?? []).map((s) => s.id);
+    const scopedIdSet = new Set(scopedIds);
+
+    // 1. Detect & recover calls stuck in 'llamando' / 'analizando' for > 15 minutes within scope
     const stuckCutoffIso = new Date(now.getTime() - 15 * 60_000).toISOString();
-    const { data: stuckRows } = await sb
-      .from("call_logs")
-      .select("id, conversation_id, person_id, nombre, status, created_at")
-      .in("status", ["llamando", "analizando"])
-      .lt("created_at", stuckCutoffIso)
-      .limit(25);
+    const { data: stuckRaw } =
+      scopedIds.length > 0
+        ? await sb
+            .from("call_logs")
+            .select("id, conversation_id, person_id, nombre, status, created_at")
+            .in("status", ["llamando", "analizando"])
+            .lt("created_at", stuckCutoffIso)
+            .in("person_id", scopedIds)
+            .limit(25)
+        : { data: [] };
+    const stuckRows = stuckRaw ?? [];
 
     let healedCount = 0;
-    if (!dryRun && healStuck && stuckRows && stuckRows.length > 0) {
+    if (!dryRun && healStuck && stuckRows.length > 0) {
       for (const row of stuckRows) {
         const { error: updErr } = await sb
           .from("call_logs")
@@ -100,16 +156,21 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // 2. Inspect open alerts & SLA breaches (> 30 min / > 60 min)
-    const { data: openAlerts } = await sb
-      .from("alerts")
-      .select("id, senior_id, senior_name, mood, created_at")
-      .in("status", ["open", "accepted"])
-      .limit(200);
+    // 2. Inspect open alerts & SLA breaches (> 30 min / > 60 min) within tenant scope
+    const { data: openAlertsRaw } =
+      scopedIds.length > 0
+        ? await sb
+            .from("alerts")
+            .select("id, senior_id, mood, created_at")
+            .in("status", ["open", "accepted"])
+            .in("senior_id", scopedIds)
+            .limit(200)
+        : { data: [] };
+    const openAlerts = openAlertsRaw ?? [];
 
     let slaWarning30 = 0;
     let slaCritical60 = 0;
-    for (const a of openAlerts ?? []) {
+    for (const a of openAlerts) {
       const ageMin = (now.getTime() - +new Date(a.created_at)) / 60_000;
       if (ageMin >= 60) slaCritical60 += 1;
       else if (ageMin >= 30) slaWarning30 += 1;
@@ -118,17 +179,21 @@ Deno.serve(async (req: Request) => {
     // 3. Evaluate eligible no_contesta calls from 15..90 min ago for Telecross retry (max 2/day, never during quiet hours)
     const retryFromIso = new Date(now.getTime() - 90 * 60_000).toISOString();
     const retryToIso = new Date(now.getTime() - 15 * 60_000).toISOString();
-    const { data: noAnswerCandidates } = await sb
-      .from("call_logs")
-      .select("id, person_id, nombre, telefono_usuario, created_at")
-      .eq("status", "no_contesta")
-      .gte("created_at", retryFromIso)
-      .lte("created_at", retryToIso)
-      .limit(20);
+    const { data: noAnswerCandidates } =
+      scopedIds.length > 0
+        ? await sb
+            .from("call_logs")
+            .select("id, person_id, nombre, telefono_usuario, created_at")
+            .eq("status", "no_contesta")
+            .in("person_id", scopedIds)
+            .gte("created_at", retryFromIso)
+            .lte("created_at", retryToIso)
+            .limit(20)
+        : { data: [] };
 
     const uniqueRetrySeniors = new Map<string, { person_id: string; nombre: string; phone: string }>();
     for (const r of noAnswerCandidates ?? []) {
-      if (r.person_id && !uniqueRetrySeniors.has(r.person_id)) {
+      if (r.person_id && scopedIdSet.has(r.person_id) && !uniqueRetrySeniors.has(r.person_id)) {
         uniqueRetrySeniors.set(r.person_id, {
           person_id: r.person_id,
           nombre: r.nombre || "Persona",
@@ -138,10 +203,9 @@ Deno.serve(async (req: Request) => {
     }
 
     let retriesDispatched = 0;
-    const makeUrl = Deno.env.get("MAKE_START_CALL_URL");
+    const makeUrl = Deno.env.get("MAKE_START_CALL_URL")?.trim();
     if (!dryRun && dispatchRetries && !quietHours && makeUrl && uniqueRetrySeniors.size > 0) {
       for (const item of uniqueRetrySeniors.values()) {
-        // Verify active schedule & cap to 2 auto-retries/day via call_logs count today
         const todayStart = `${dateKey}T00:00:00Z`;
         const { count: todayAttempts } = await sb
           .from("call_logs")
@@ -152,6 +216,7 @@ Deno.serve(async (req: Request) => {
 
         const res = await fetch(makeUrl, {
           method: "POST",
+          signal: AbortSignal.timeout(8000),
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             person_id: item.person_id,
@@ -170,9 +235,9 @@ Deno.serve(async (req: Request) => {
         mode: dryRun ? "dry_run" : "executed",
         madrid_hour: madridHour,
         quiet_hours_blocked: quietHours,
-        stuck_calls_found: stuckRows?.length ?? 0,
+        stuck_calls_found: stuckRows.length,
         stuck_calls_healed: healedCount,
-        open_alerts_total: openAlerts?.length ?? 0,
+        open_alerts_total: openAlerts.length,
         sla_warning_30m: slaWarning30,
         sla_critical_60m: slaCritical60,
         no_answer_retry_candidates: uniqueRetrySeniors.size,
@@ -181,8 +246,9 @@ Deno.serve(async (req: Request) => {
       { status: 200, headers: corsHeaders }
     );
   } catch (err) {
+    console.error("[sla-watchdog] Execution error:", err);
     return Response.json(
-      { error: "Watchdog execution error", details: String(err) },
+      { error: "Watchdog execution error" },
       { status: 500, headers: corsHeaders }
     );
   }

@@ -36,7 +36,7 @@ function HistoryEntry() {
   const { sid } = usePerson();
   if (profile.persona === "voluntario" && !sid) return <HistoryPage />;
   return (
-    <PersonGate>
+    <PersonGate privateData={profile.persona !== "voluntario"}>
       <HistoryPage />
     </PersonGate>
   );
@@ -54,9 +54,10 @@ function formatSec(sec?: number | null): string {
 function HistoryPage() {
   const { isDesktop } = useDeviceMode();
   const { profile, user } = useMe();
+  const isVolunteer = profile.persona === "voluntario";
   const { data: alerts = [], isLoading: loadingAlerts, error: alertsError } = useAlerts();
   const { sid, person } = usePerson();
-  const { data: callLogs = [], isLoading: loadingLogs } = useAllCallLogs(sid);
+  const { data: callLogs = [], isLoading: loadingLogs } = useAllCallLogs(sid, !isVolunteer);
   const [openId, setOpenId] = useState<string | null>(null);
 
   // Auto-open the most recent call log (or legacy item) when first loaded

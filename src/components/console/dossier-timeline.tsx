@@ -55,7 +55,7 @@ export function DossierTimelinePanel({
         _title: payload.t.trim(),
         _details: payload.d.trim(),
         _outcome: "completada",
-        _alert_id: senior.active_alert_id,
+        ...(senior.active_alert_id ? { _alert_id: senior.active_alert_id } : {}),
       });
       if (error || !data) throw error ?? new Error("Failed");
       toast.success("Actuación guardada en el expediente clínico");

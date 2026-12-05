@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { Check, Copy, MessageCircle } from "lucide-react";
@@ -236,6 +236,10 @@ function Thanks({ tipo, name }: { tipo: "mayor" | "voluntario"; name: string }) 
               {copied ? <Check className="size-5" /> : <Copy className="size-5" />} {copied ? "Copiado" : "Copiar enlace"}
             </button>
           </div>
+          <p className="mt-4 text-[11px] text-muted-foreground">
+            <Link to="/privacidad" className="underline hover:text-foreground">Privacidad y RGPD</Link> ·{" "}
+            <Link to="/terminos" className="underline hover:text-foreground">Términos de uso</Link>
+          </p>
         </div>
       </div>
     </Screen>

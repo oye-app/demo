@@ -1,7 +1,7 @@
 import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Pill, CalendarDays, Cake, HeartHandshake, Sparkles } from "lucide-react";
+import { KeyRound, Pill, CalendarDays, Cake, HeartHandshake, Sparkles, Download } from "lucide-react";
 import { toast } from "sonner";
 import { BigButton, Screen, Segmented } from "@/components/oye";
 import { WellbeingCard } from "@/components/wellbeing-card";
@@ -45,6 +45,7 @@ function PersonPage() {
       <Screen title="Ficha de la persona">
         <div className="space-y-6 pb-6">
           {name ? <WellbeingCard senior={personDisplayName(name)} seniorId={sid} /> : null}
+          {name && sid ? <RgpdExportBar seniorId={sid} name={personDisplayName(name)} /> : null}
           {!name ? (
             <p className="pt-10 text-center text-muted-foreground">Aún no hay personas. Haga una primera llamada.</p>
           ) : (
@@ -80,6 +81,7 @@ function PersonPage() {
       />
       <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pb-2">
         {name ? <WellbeingCard senior={personDisplayName(name)} seniorId={sid} /> : null}
+        {name && sid ? <RgpdExportBar seniorId={sid} name={personDisplayName(name)} /> : null}
         {!name ? (
           <p className="pt-10 text-center text-muted-foreground">Aún no hay personas. Haga una primera llamada.</p>
         ) : tab === "agenda" ? (
@@ -310,6 +312,49 @@ function Loneliness({ name, seniorId }: { name: string; seniorId?: string | unde
         </span>
       </p>
       <FamilyWeeklyDigest seniorName={name} seniorId={seniorId} logs={callLogs} />
+    </div>
+  );
+}
+
+function RgpdExportBar({ seniorId, name }: { seniorId: string; name: string }) {
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const { data, error } = await supabase.rpc("export_senior_rgpd_data" as never, {
+        _senior_id: seniorId,
+      } as never);
+      if (error || !data) throw error ?? new Error("Sin datos exportables");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `oye-rgpd-${name.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Historial RGPD exportado en JSON");
+    } catch {
+      toast.error("No se pudo exportar el historial RGPD.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-2.5 text-xs shadow-xs">
+      <span className="text-muted-foreground">
+        Portabilidad de datos <strong className="text-foreground">RGPD Art. 20</strong> ({name})
+      </span>
+      <button
+        type="button"
+        disabled={exporting}
+        onClick={() => void handleExport()}
+        className="inline-flex items-center gap-1.5 rounded-xl border bg-secondary px-3 py-1.5 font-bold text-primary hover:bg-secondary/80 disabled:opacity-50"
+      >
+        <Download className="size-3.5" />
+        {exporting ? "Exportando…" : "Exportar historial RGPD (JSON)"}
+      </button>
     </div>
   );
 }

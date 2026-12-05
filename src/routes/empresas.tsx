@@ -78,12 +78,18 @@ function EmpresasRoute() {
           <p>
             <strong className="text-foreground">OYE Platform</strong> · Voz telefónica universal sin hardware · Triaje clínico + cierre vecinal verificable.
           </p>
-          <div className="flex items-center gap-4 font-bold">
+          <div className="flex flex-wrap items-center gap-4 font-bold">
             <Link to="/consola" className="text-primary hover:underline">
               Entrar a Consola de Coordinación
             </Link>
             <Link to="/bienvenida" className="hover:text-foreground">
               Acceso Familia / Voluntario
+            </Link>
+            <Link to="/privacidad" className="hover:text-foreground">
+              Privacidad y RGPD
+            </Link>
+            <Link to="/terminos" className="hover:text-foreground">
+              Términos y Aviso Clínico
             </Link>
           </div>
         </div>

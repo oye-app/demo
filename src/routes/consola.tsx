@@ -54,6 +54,7 @@ import { VeracityAuditPanel } from "@/components/console/veracity-audit-panel";
 import { RiskRadarCard } from "@/components/console/risk-radar-card";
 import { meQuery } from "@/lib/auth";
 import { demoAccess } from "@/lib/demo.functions";
+import { isPublicDemoEnabled } from "@/lib/demo-mode";
 import { useAllCallLogs } from "@/lib/call-logs";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -101,15 +102,17 @@ function ConsoleRoute() {
   const qc = useQueryClient();
   const { data: me, isPending: loadingMe } = useQuery(meQuery);
   const demo = useServerFn(demoAccess);
+  const demoEnabled = isPublicDemoEnabled();
   const [switchingDemo, setSwitchingDemo] = useState(false);
 
   async function enterOngDemo() {
+    if (!demoEnabled) {
+      toast.error("El acceso demo público está deshabilitado en este entorno.");
+      return;
+    }
     setSwitchingDemo(true);
     try {
-      const creds = await demo({ data: { persona: "ong" } }).catch(() => ({
-        email: "ong@demo.oye.app",
-        password: "oye-demo-2026",
-      }));
+      const creds = await demo({ data: { persona: "ong" } });
       const res = await supabase.auth.signInWithPassword(creds);
       if (res.error) throw res.error;
       await qc.invalidateQueries();
@@ -298,28 +301,32 @@ function ConsoleSignInScreen({
             </p>
           </div>
 
-          <div className="rounded-2xl border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-extrabold text-primary flex items-center gap-1.5">
-                <Sparkles className="size-4" /> Acceso directo Demo Comercial
-              </span>
-              <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
-                Sin registro
-              </span>
-            </div>
-            <button
-              type="button"
-              disabled={busyDemo}
-              onClick={onDemoOng}
-              className="w-full rounded-xl bg-primary py-2.5 text-xs font-extrabold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50"
-            >
-              {busyDemo ? "Abriendo consola ONG…" : "Entrar como Coordinación ONG (Ana Torres)"}
-            </button>
-          </div>
+          {isPublicDemoEnabled() && (
+            <>
+              <div className="rounded-2xl border border-primary/25 bg-primary/5 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-extrabold text-primary flex items-center gap-1.5">
+                    <Sparkles className="size-4" /> Acceso directo Demo Comercial
+                  </span>
+                  <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                    Sin registro
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  disabled={busyDemo}
+                  onClick={onDemoOng}
+                  className="w-full rounded-xl bg-primary py-2.5 text-xs font-extrabold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50"
+                >
+                  {busyDemo ? "Abriendo consola ONG…" : "Entrar como Coordinación ONG (Ana Torres)"}
+                </button>
+              </div>
 
-          <div className="relative py-1 text-center text-[11px] font-semibold text-muted-foreground">
-            <span className="bg-card px-2">o con tu cuenta de organización</span>
-          </div>
+              <div className="relative py-1 text-center text-[11px] font-semibold text-muted-foreground">
+                <span className="bg-card px-2">o con tu cuenta de organización</span>
+              </div>
+            </>
+          )}
 
           <button
             type="button"
@@ -382,9 +389,14 @@ function ConsoleSignInScreen({
             >
               {mode === "in" ? "¿Nueva entidad? Crear cuenta" : "Ya tengo cuenta"}
             </button>
-            <Link to="/admin" className="font-semibold text-muted-foreground hover:text-foreground">
-              Acceso Admin Legacy
-            </Link>
+            <div className="flex items-center gap-3 font-semibold text-muted-foreground">
+              <Link to="/privacidad" className="hover:text-foreground">
+                Privacidad
+              </Link>
+              <Link to="/terminos" className="hover:text-foreground">
+                Términos
+              </Link>
+            </div>
           </div>
         </section>
       </main>
@@ -414,13 +426,10 @@ function ConsoleWorkspace({
     queryKey: ["console", "org"],
     enabled: !!isOperator,
     queryFn: async () => {
-      const { data } = await supabase
-        .from("organizations")
-        .select("id, name, neighborhood, sector")
-        .order("legacy_id", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      return data;
+      const { data } = await supabase.rpc("console_my_organization" as never);
+      const raw = data as unknown;
+      const row = Array.isArray(raw) ? raw[0] : raw;
+      return (row as { id: string; name: string; neighborhood: string; sector: string } | null | undefined) ?? null;
     },
   });
 
@@ -489,14 +498,16 @@ function ConsoleWorkspace({
             <code>{profile?.persona || "sin perfil"}</code>). Puedes volver a tu vista móvil o entrar directamente en el modo Demo ONG.
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-2">
-            <button
-              type="button"
-              disabled={busyDemo}
-              onClick={onDemoOng}
-              className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-            >
-              {busyDemo ? "Abriendo Demo ONG…" : "Cambiar a Demo ONG ahora"}
-            </button>
+            {isPublicDemoEnabled() && (
+              <button
+                type="button"
+                disabled={busyDemo}
+                onClick={onDemoOng}
+                className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+              >
+                {busyDemo ? "Abriendo Demo ONG…" : "Cambiar a Demo ONG ahora"}
+              </button>
+            )}
             <Link
               to="/"
               className="rounded-xl border bg-secondary px-4 py-2.5 text-sm font-bold text-foreground hover:bg-secondary/80"
@@ -801,6 +812,19 @@ function ConsoleWorkspace({
       </div>
 
       <BatchImportModal open={importOpen} onClose={() => setImportOpen(false)} />
+      <footer className="border-t bg-card px-4 py-3 text-[11px] text-muted-foreground lg:px-6">
+        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
+          <span>OYE Platform · Uso operativo exclusivo para coordinación autorizada · Urgencias 112 / 024</span>
+          <div className="flex items-center gap-4 font-semibold">
+            <Link to="/privacidad" className="hover:text-foreground">
+              Privacidad y RGPD Art. 9
+            </Link>
+            <Link to="/terminos" className="hover:text-foreground">
+              Términos y Aviso Clínico
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
@@ -1007,7 +1031,7 @@ function TriageCommandView({
                           Vol: {row.active_alert_volunteer_name}
                         </span>
                       )}
-                      {row.latest_ucla_score !== null && <span>UCLA: {row.latest_ucla_score}/6</span>}
+                      {row.latest_ucla_score !== null && <span>UCLA: {row.latest_ucla_score}/9</span>}
                       {row.latest_yesavage_score !== null && <span>GDS-5: {row.latest_yesavage_score}/5</span>}
                     </div>
                   </button>

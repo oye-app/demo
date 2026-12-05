@@ -22,6 +22,8 @@ describe("App routing", () => {
       "/persona",
       "/perfil",
       "/avisos",
+      "/privacidad",
+      "/terminos",
     ]) {
       const matches = router.matchRoutes(path);
       expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);

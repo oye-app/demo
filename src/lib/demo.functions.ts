@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { DEMO_PERSON_IDS } from "./person-presentation";
+import { isPublicDemoFlagEnabled } from "./demo-mode";
 
 /** Three shared demo accounts (no admin rights) so anyone can try each role in one tap. */
 const DEMO = {
@@ -8,17 +9,20 @@ const DEMO = {
   voluntario: { email: "voluntario@demo.oye.app", full_name: "Javier Ruiz", neighborhood: "Chamberí", senior_name: "", senior_relation: "" },
   ong: { email: "ong@demo.oye.app", full_name: "Ana Torres", neighborhood: "Asociación Vecinal Chamberí", senior_name: "", senior_relation: "" },
 } as const;
-const PASSWORD = "oye-demo-2026";
+const DEMO_SECRET = process.env["OYE_DEMO_PASSWORD"] ?? "oye-demo-2026";
 
 export const demoAccess = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ persona: z.enum(["familia", "voluntario", "ong"]) }).parse(d))
   .handler(async ({ data }) => {
+    if (!isPublicDemoFlagEnabled(process.env["VITE_ENABLE_PUBLIC_DEMO"])) {
+      throw new Error("El acceso de demostración pública está deshabilitado en este entorno.");
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const d = DEMO[data.persona];
     const { data: list } = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 1000 });
     let id = list?.users.find((u) => u.email === d.email)?.id;
     if (!id) {
-      const { data: c, error } = await supabaseAdmin.auth.admin.createUser({ email: d.email, password: PASSWORD, email_confirm: true });
+      const { data: c, error } = await supabaseAdmin.auth.admin.createUser({ email: d.email, password: DEMO_SECRET, email_confirm: true });
       if (error || !c.user) throw new Error("No se pudo preparar la demo.");
       id = c.user.id;
     }
@@ -34,5 +38,5 @@ export const demoAccess = createServerFn({ method: "POST" })
       const { error: linkError } = carmen.active ? await supabaseAdmin.from("person_links").upsert({ user_id: id, senior_id: carmen.id, requested_name: "Carmen", relation: "Madre", status: "approved" }, { onConflict: "user_id,senior_id", ignoreDuplicates: true }) : { error: null };
       if (linkError) throw new Error("No se pudo vincular a Carmen.");
     }
-    return { email: d.email, password: PASSWORD };
+    return { email: d.email, password: DEMO_SECRET };
   });

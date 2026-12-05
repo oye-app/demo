@@ -8,6 +8,7 @@ import { lovable } from "@/integrations/lovable/index";
 import { BigButton, OyeLogo, btn } from "@/components/oye";
 import { useServerFn } from "@tanstack/react-start";
 import { demoAccess } from "@/lib/demo.functions";
+import { isPublicDemoEnabled } from "@/lib/demo-mode";
 import { meQuery, PERSONAS, type Persona } from "@/lib/auth";
 import { useDeviceMode } from "@/lib/device-mode";
 import { DeviceModeBadge } from "@/components/device-mode-badge";
@@ -255,15 +256,15 @@ function Access() {
     if (mode === "up" && !r.data.session) setMsg({ ok: true, text: "Le hemos enviado un correo. Ábralo para confirmar su cuenta y vuelva aquí." });
   }
   const demo = useServerFn(demoAccess);
+  const demoEnabled = isPublicDemoEnabled();
   async function quick(persona: Persona) {
+    if (!demoEnabled) {
+      setMsg({ ok: false, text: "El acceso demo público está deshabilitado en este entorno." });
+      return;
+    }
     setBusy(true); setMsg(null);
-    const fallbackCreds: Record<Persona, { email: string; password: string }> = {
-      familia: { email: "familia@demo.oye.app", password: "oye-demo-2026" },
-      voluntario: { email: "voluntario@demo.oye.app", password: "oye-demo-2026" },
-      ong: { email: "ong@demo.oye.app", password: "oye-demo-2026" },
-    };
     try {
-      const c = await demo({ data: { persona } }).catch(() => fallbackCreds[persona]);
+      const c = await demo({ data: { persona } });
       const r = await supabase.auth.signInWithPassword(c);
       if (r.error) throw r.error;
     } catch { setMsg({ ok: false, text: "No se pudo abrir la demo. Inténtelo otra vez." }); }
@@ -278,28 +279,30 @@ function Access() {
     <main className="flex flex-1 flex-col justify-center">
       <h1 className="text-3xl font-extrabold">{mode === "up" ? "Cree su cuenta" : "Bienvenido de nuevo"}</h1>
       <p className="mt-1 text-muted-foreground">Tarda menos de un minuto.</p>
-      <div className="mt-5 rounded-2xl bg-secondary p-3 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-bold text-secondary-foreground">Probar ya, sin registro</p>
-          <Link to="/empresas" className="text-xs font-extrabold text-primary hover:underline">
-            Portal Empresas B2B →
+      {demoEnabled && (
+        <div className="mt-5 rounded-2xl bg-secondary p-3 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-bold text-secondary-foreground">Probar ya, sin registro</p>
+            <Link to="/empresas" className="text-xs font-extrabold text-primary hover:underline">
+              Portal Empresas B2B →
+            </Link>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {(Object.keys(PERSONAS) as Persona[]).map((k) => { const I = ICONS[k]; return (
+              <button key={k} disabled={busy} onClick={() => quick(k)} className="tap flex flex-col items-center gap-1 rounded-xl bg-card p-3 text-sm font-bold shadow-card disabled:opacity-60">
+                <I className="size-6 text-primary" />{k === "familia" ? "Familia" : k === "voluntario" ? "Voluntario" : "ONG"}
+              </button>
+            ); })}
+          </div>
+          <Link
+            to="/consola"
+            className="flex items-center justify-between rounded-xl border border-primary/20 bg-card px-3 py-2 text-xs font-bold text-primary hover:bg-primary/5"
+          >
+            <span>¿Evaluando OYE en escritorio para ONG o aseguradora?</span>
+            <span className="font-extrabold">Ir a Consola →</span>
           </Link>
         </div>
-        <div className="grid grid-cols-3 gap-2">
-          {(Object.keys(PERSONAS) as Persona[]).map((k) => { const I = ICONS[k]; return (
-            <button key={k} disabled={busy} onClick={() => quick(k)} className="tap flex flex-col items-center gap-1 rounded-xl bg-card p-3 text-sm font-bold shadow-card disabled:opacity-60">
-              <I className="size-6 text-primary" />{k === "familia" ? "Familia" : k === "voluntario" ? "Voluntario" : "ONG"}
-            </button>
-          ); })}
-        </div>
-        <Link
-          to="/consola"
-          className="flex items-center justify-between rounded-xl border border-primary/20 bg-card px-3 py-2 text-xs font-bold text-primary hover:bg-primary/5"
-        >
-          <span>¿Evaluando OYE en escritorio para ONG o aseguradora?</span>
-          <span className="font-extrabold">Ir a Consola →</span>
-        </Link>
-      </div>
+      )}
       <div className="mt-4 space-y-3">
         <BigButton tone="ghost" onClick={() => social("google")}>Continuar con Google</BigButton>
         <div className="py-1 text-center text-sm text-muted-foreground">o con su correo</div>
@@ -312,6 +315,11 @@ function Access() {
         <button onClick={() => { setMode(mode === "up" ? "in" : "up"); setMsg(null); }} className={btn("quiet","sm")}>
           {mode === "up" ? "Ya tengo cuenta" : "Soy nuevo: crear cuenta"}
         </button>
+        <p className="pt-1 text-center text-xs text-muted-foreground">
+          Al continuar aceptas nuestra{" "}
+          <Link to="/privacidad" className="underline hover:text-foreground">Política de Privacidad (RGPD Art. 9)</Link> y{" "}
+          <Link to="/terminos" className="underline hover:text-foreground">Términos de uso</Link>.
+        </p>
       </div>
     </main>
   );

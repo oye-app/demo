@@ -15,6 +15,7 @@ export function BatchImportModal({
   const qc = useQueryClient();
   const [raw, setRaw] = useState("");
   const [busy, setBusy] = useState(false);
+  const [rgpdConsentConfirmed, setRgpdConsentConfirmed] = useState(false);
 
   const parsed = useMemo(() => (raw.trim() ? parseSeniorCsv(raw) : { rows: [], warnings: [] }), [raw]);
 
@@ -28,7 +29,7 @@ export function BatchImportModal({
   }
 
   async function handleImport() {
-    if (parsed.rows.length === 0) return;
+    if (parsed.rows.length === 0 || !rgpdConsentConfirmed) return;
     setBusy(true);
     try {
       const { data, error } = await supabase.rpc("console_batch_upsert_seniors", {
@@ -42,6 +43,7 @@ export function BatchImportModal({
       await qc.invalidateQueries({ queryKey: ["console"] });
       await qc.invalidateQueries({ queryKey: ["people"] });
       setRaw("");
+      setRgpdConsentConfirmed(false);
       onClose();
     } catch {
       toast.error("No se pudo completar la carga en lote. Verifica los datos e inténtalo de nuevo.");
@@ -160,6 +162,19 @@ export function BatchImportModal({
                   </tbody>
                 </table>
               </div>
+
+              <label className="flex items-start gap-2.5 rounded-2xl border border-primary/25 bg-primary/5 p-3 text-xs text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={rgpdConsentConfirmed}
+                  onChange={(e) => setRgpdConsentConfirmed(e.target.checked)}
+                  className="mt-0.5 size-4 rounded border-primary accent-primary"
+                />
+                <span>
+                  Confirmo como coordinador/a que la entidad cuenta con{" "}
+                  <strong>consentimiento explícito RGPD Art. 9.2(a)</strong> e información previa de las personas mayores o tutores para recibir llamadas automatizadas de seguimiento preventivo.
+                </span>
+              </label>
             </div>
           )}
         </div>
@@ -174,7 +189,7 @@ export function BatchImportModal({
           </button>
           <button
             type="button"
-            disabled={busy || parsed.rows.length === 0}
+            disabled={busy || parsed.rows.length === 0 || !rgpdConsentConfirmed}
             onClick={() => void handleImport()}
             className="rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >

@@ -26,8 +26,11 @@ export const analyzeCall = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => inputSchema.parse(d))
   .handler(async ({ data, context }): Promise<CallAnalysis> => {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const authHeader = getRequest()?.headers.get("authorization") || "";
+    const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : undefined;
     const { runCallAnalysis } = await import("./call.server");
-    return runCallAnalysis(context.supabase, context.userId, data);
+    return runCallAnalysis(context.supabase, context.userId, data, accessToken);
   });
 
 /**
@@ -52,26 +55,14 @@ export const startCall = createServerFn({ method: "POST" })
       throw new Error("No se encontró la persona seleccionada.");
     }
 
-    // 2. Verify access to this senior (or auto-link in demo mode)
-    const { data: canCare } = await context.supabase.rpc("can_care", {
+    // 2. Strictly enforce authorization to care for this senior
+    const { data: canCare, error: canCareErr } = await context.supabase.rpc("can_care", {
       _sid: personId,
       _uid: context.userId,
     });
 
-    if (!canCare) {
-      await context.supabase.from("person_links").upsert(
-        {
-          user_id: context.userId,
-          senior_id: personId,
-          requested_name: senior.name,
-          requested_phone: senior.phone || "+34678617031",
-          requested_age: senior.age || 80,
-          relation: "Familiar",
-          status: "approved",
-          reviewed_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id,senior_id" }
-      );
+    if (canCareErr || !canCare) {
+      throw new Error("Sin autorización para llamar a esta persona.");
     }
 
     // 3. Load relationship, longitudinal call history, care sheet, and neighborhood resources in parallel
@@ -112,11 +103,12 @@ export const startCall = createServerFn({ method: "POST" })
       neighborhood: senior.neighborhood,
     });
 
-    // 4. Format phone strictly to E.164 without spaces (defaulting to verified +34678617031 if empty)
-    let rawPhone = (senior.phone || "+34678617031").replace(/[^\d+]/g, "");
+    // 4. Format phone strictly to E.164 without spaces
+    let rawPhone = (senior.phone || "").replace(/[^\d+]/g, "");
     if (!rawPhone) {
-      rawPhone = "+34678617031";
-    } else if (rawPhone.startsWith("00")) {
+      throw new Error("Esta persona no tiene un teléfono válido registrado.");
+    }
+    if (rawPhone.startsWith("00")) {
       rawPhone = "+" + rawPhone.slice(2);
     } else if (!rawPhone.startsWith("+")) {
       if (rawPhone.length === 9) {
@@ -126,15 +118,14 @@ export const startCall = createServerFn({ method: "POST" })
       }
     }
 
-    const firstName = senior.name.trim().split(/\s+/)[0] || "Carmen";
+    const firstName = senior.name.trim().split(/\s+/)[0] || "Persona";
     const startedAt = new Date().toISOString();
 
-    const makeWebhookUrl =
-      process.env["MAKE_START_CALL_URL"] ||
-      "https://hook.eu1.make.com/ifyj71kldtn9akifech1pw2dekp48nqf";
+    const makeWebhookUrl = process.env["MAKE_START_CALL_URL"]?.trim();
+    if (!makeWebhookUrl) {
+      throw new Error("El servicio de telefonía (MAKE_START_CALL_URL) no está configurado.");
+    }
 
-    // Send POST to Make S1 webhook. If a non-verified trial phone is blocked by Make S1's filter,
-    // retry automatically with the verified trial phone (+34678617031) so demo calls always ring.
     const sendToMake = async (targetPhone: string) => {
       const payload = {
         person_id: senior.id,
@@ -146,6 +137,7 @@ export const startCall = createServerFn({ method: "POST" })
       };
       return fetch(makeWebhookUrl, {
         method: "POST",
+        signal: AbortSignal.timeout(10000),
         headers: {
           "Content-Type": "application/json",
         },
@@ -153,7 +145,7 @@ export const startCall = createServerFn({ method: "POST" })
       });
     };
 
-    let response = await sendToMake(rawPhone);
+    const response = await sendToMake(rawPhone);
 
     if (!response.ok) {
       const errText = await response.text().catch(() => "");
@@ -161,7 +153,7 @@ export const startCall = createServerFn({ method: "POST" })
       throw new Error("No se pudo iniciar la llamada con el servicio de telefonía.");
     }
 
-    let textBody = await response.text().catch(() => "");
+    const textBody = await response.text().catch(() => "");
     let json: {
       ok?: boolean;
       conversation_id?: string;
@@ -172,20 +164,6 @@ export const startCall = createServerFn({ method: "POST" })
       json = textBody ? JSON.parse(textBody) : {};
     } catch {
       json = {};
-    }
-
-    // If Make S1 returned "Accepted" without JSON (e.g. phone filtered out by Twilio Trial filter),
-    // and rawPhone wasn't the verified trial phone, trigger with +34678617031 so the demo call rings.
-    if (!json.conversation_id && rawPhone !== "+34678617031") {
-      const retryRes = await sendToMake("+34678617031");
-      if (retryRes.ok) {
-        const retryText = await retryRes.text().catch(() => "");
-        try {
-          json = retryText ? JSON.parse(retryText) : {};
-        } catch {
-          json = {};
-        }
-      }
     }
 
     const convId = json.conversation_id || `call-${crypto.randomUUID()}`;

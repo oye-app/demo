@@ -95,7 +95,7 @@ function PeopleSelector() {
   const immediate = membership?.kind === "familia" || membership?.kind === "ong";
   const { data: people = [], isPending, error } = usePeople();
   const { data: alerts = [] } = useAlerts(true);
-  const { data: allCallLogs = [] } = useAllCallLogs();
+  const { data: allCallLogs = [] } = useAllCallLogs(undefined, profile.persona !== "voluntario");
   const qc = useQueryClient();
   const [tab, setTab] = useState("open");
   const [lastId, setLastId] = useState("");

@@ -13,7 +13,8 @@ export class AiError extends Error {
 export async function runCallAnalysis(
   sb: SupabaseClient<Database>,
   userId: string,
-  data: { seniorId: string; seniorName: string; lines: Line[] }
+  data: { seniorId: string; seniorName: string; lines: Line[] },
+  accessToken?: string
 ): Promise<CallAnalysis> {
   const { data: person } = await sb
     .from("seniors")
@@ -34,19 +35,28 @@ export async function runCallAnalysis(
 
   const supabaseUrl =
     process.env["VITE_SUPABASE_URL"] || "https://lkbplpptjkajtyvcdier.supabase.co";
+  const bearerToken =
+    accessToken || process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim();
+  const webhookSecret = process.env["CALL_LOGS_WEBHOOK_SECRET"]?.trim();
 
-  // Call our Supabase Edge Function 'analyze-call'
+  // Call our Supabase Edge Function 'analyze-call' in skip_db_write mode (this server helper inserts call_logs/alerts atomically below)
   let reportObj: any = null;
   try {
+    const fnHeaders: Record<string, string> = { "Content-Type": "application/json" };
+    if (bearerToken) fnHeaders["Authorization"] = `Bearer ${bearerToken}`;
+    if (webhookSecret) fnHeaders["x-webhook-secret"] = webhookSecret;
     const fnRes = await fetch(`${supabaseUrl}/functions/v1/analyze-call`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(15000),
+      headers: fnHeaders,
       body: JSON.stringify({
+        person_id: data.seniorId,
         name: seniorName,
-        phone: person.phone || "+34678617031",
+        phone: person.phone || "",
         duration_sec: durationSec,
         transcript,
         is_simulated: true,
+        skip_db_write: true,
       }),
     });
     if (fnRes.ok) {
@@ -87,7 +97,7 @@ export async function runCallAnalysis(
     conversation_id: `sim-${crypto.randomUUID()}`,
     person_id: data.seniorId,
     nombre: firstName,
-    telefono_usuario: person.phone || "+34678617031",
+    telefono_usuario: person.phone || "",
     status: "completada",
     duracion_seg: durationSec,
     llamada_inicio: new Date().toISOString(),

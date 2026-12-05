@@ -274,10 +274,11 @@ export function useLatestCallLog(personId?: string) {
   return useQuery(fetchLatestCallLog(personId ?? ""));
 }
 
-export function useAllCallLogs(personId?: string) {
+export function useAllCallLogs(personId?: string, enabled = true) {
   const qc = useQueryClient();
 
   useEffect(() => {
+    if (!enabled) return;
     const channelName = `call_logs_all_realtime_${Math.random().toString(36).slice(2, 7)}`;
     const channel = supabase
       .channel(channelName)
@@ -298,7 +299,7 @@ export function useAllCallLogs(personId?: string) {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [qc]);
+  }, [qc, enabled]);
 
-  return useQuery(fetchAllCallLogs(personId));
+  return useQuery({ ...fetchAllCallLogs(personId), enabled });
 }

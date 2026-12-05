@@ -1,15 +1,53 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { buildOutboundCallContext } from "@/lib/call-memory";
 
 const requestSchema = z.object({
-  person_id: z.string().trim().min(1),
+  person_id: z.string().trim().uuid(),
 });
 
 export const Route = createFileRoute("/api/start-call")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        const authHeader = request.headers.get("authorization") || "";
+        if (!authHeader.startsWith("Bearer ")) {
+          return Response.json({ error: "Autenticación Bearer requerida" }, { status: 401 });
+        }
+        const token = authHeader.slice(7).trim();
+        if (token.split(".").length !== 3) {
+          return Response.json({ error: "Token inválido" }, { status: 401 });
+        }
+
+        const supabaseUrl =
+          process.env["SUPABASE_URL"] ||
+          process.env["VITE_SUPABASE_URL"] ||
+          "https://lkbplpptjkajtyvcdier.supabase.co";
+        const publishableKey =
+          process.env["SUPABASE_PUBLISHABLE_KEY"] ||
+          process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+          "sb_publishable_EOAC2YZxklma9wEymgtgog_1s4PGOGv";
+
+        const sb = createClient(supabaseUrl, publishableKey, {
+          global: {
+            headers: {
+              apikey: publishableKey,
+              Authorization: `Bearer ${token}`,
+            },
+          },
+          auth: {
+            storage: undefined,
+            persistSession: false,
+            autoRefreshToken: false,
+          },
+        });
+
+        const { data: userData, error: userErr } = await sb.auth.getUser(token);
+        if (userErr || !userData?.user) {
+          return Response.json({ error: "Sesión no válida" }, { status: 401 });
+        }
+
         let json: unknown;
         try {
           json = await request.json();
@@ -19,10 +57,18 @@ export const Route = createFileRoute("/api/start-call")({
 
         const parsed = requestSchema.safeParse(json);
         if (!parsed.success) {
-          return Response.json({ error: "person_id es obligatorio", issues: parsed.error.issues }, { status: 400 });
+          return Response.json({ error: "person_id UUID es obligatorio" }, { status: 400 });
         }
 
         const personId = parsed.data.person_id;
+        const { data: canCare, error: careErr } = await sb.rpc("can_care", {
+          _sid: personId,
+          _uid: userData.user.id,
+        });
+        if (careErr || !canCare) {
+          return Response.json({ error: "Sin autorización para esta persona" }, { status: 403 });
+        }
+
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         // Load person details
@@ -97,37 +143,26 @@ export const Route = createFileRoute("/api/start-call")({
           ...outboundContext,
         };
 
-        const makeUrl =
-          process.env["MAKE_START_CALL_URL"] ||
-          "https://hook.eu1.make.com/ifyj71kldtn9akifech1pw2dekp48nqf";
+        const makeUrl = process.env["MAKE_START_CALL_URL"]?.trim();
         if (!makeUrl) {
-          // Fallback in dev: record a calling row so UI can test
-          const fakeConvId = `dev-${crypto.randomUUID()}`;
-          await supabaseAdmin.from("call_logs").insert({
-            conversation_id: fakeConvId,
-            person_id: senior.id,
-            nombre: senior.name.split(" ")[0] || senior.name,
-            telefono_usuario: rawPhone,
-            status: "llamando",
-          });
-          return Response.json({
-            ok: true,
-            conversation_id: fakeConvId,
-            call_sid: "dev-mock-sid",
-            mocked: true,
-          });
+          return Response.json(
+            { error: "Servicio de telefonía no configurado (MAKE_START_CALL_URL)" },
+            { status: 503 }
+          );
         }
 
         try {
           const makeRes = await fetch(makeUrl, {
             method: "POST",
+            signal: AbortSignal.timeout(10000),
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
           });
 
           if (!makeRes.ok) {
-            const err = await makeRes.text();
-            return Response.json({ error: "Error de Make S1", details: err }, { status: 502 });
+            const err = await makeRes.text().catch(() => "");
+            console.error("[api/start-call] Make S1 upstream error:", makeRes.status, err);
+            return Response.json({ error: "No se pudo iniciar la llamada en telefonía" }, { status: 502 });
           }
 
           const makeData = (await makeRes.json().catch(() => ({}))) as {
@@ -142,7 +177,8 @@ export const Route = createFileRoute("/api/start-call")({
             call_sid: makeData.call_sid ?? null,
           });
         } catch (err) {
-          return Response.json({ error: "No se pudo conectar con Make", details: String(err) }, { status: 500 });
+          console.error("[api/start-call] Make S1 connection error:", err);
+          return Response.json({ error: "No se pudo conectar con el servicio de telefonía" }, { status: 500 });
         }
       },
     },

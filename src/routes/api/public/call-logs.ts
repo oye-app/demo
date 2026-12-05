@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
@@ -29,10 +30,9 @@ const querySchema = z.object({
 });
 
 function safeEqual(a: string, b: string) {
-  if (a.length !== b.length) return false;
-  let r = 0;
-  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return r === 0;
+  const hA = createHash("sha256").update(a).digest();
+  const hB = createHash("sha256").update(b).digest();
+  return timingSafeEqual(hA, hB);
 }
 
 function authorized(request: Request) {
@@ -72,11 +72,18 @@ export const Route = createFileRoute("/api/public/call-logs")({
 
         // Omitted fields are kept; explicit null clears the value.
         const row: Record<string, unknown> = Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined));
+        if (row["report"] !== undefined) {
+          const serializedReport = JSON.stringify(row["report"]);
+          if (serializedReport && serializedReport.length > 65_536) {
+            return Response.json({ error: "El campo report supera el tamaño máximo permitido (64 KB)." }, { status: 413 });
+          }
+        }
 
         const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
         const { data: existing } = await sb.from("call_logs").select("id, status").eq("conversation_id", parsed.data.conversation_id).maybeSingle();
 
         if (existing) {
+          delete row["person_id"];
           let statusIgnored = false;
           if (existing.status && FINAL.includes(existing.status) && row["status"] && IN_PROGRESS.includes(row["status"] as string)) {
             delete row["status"];

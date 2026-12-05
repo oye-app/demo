@@ -77,7 +77,7 @@ export function SeniorEditModal({
       const { data, error } = await supabase.rpc("console_update_senior_profile", {
         _senior_id: senior.senior_id,
         _phone: phone.trim(),
-        _age: parsedAge && Number.isFinite(parsedAge) ? Math.round(parsedAge) : null,
+        ...(parsedAge && Number.isFinite(parsedAge) ? { _age: Math.round(parsedAge) } : {}),
         _neighborhood: neighborhood.trim() || "Chamberí",
         _family_contact: familyContact.trim(),
         _notes: notes.trim(),

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { AlertCircle, Check, Copy, FlaskConical, Loader2, PhoneIncoming, Play, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 type LivePipelineTesterProps = {
   seniorName?: string;
@@ -122,12 +123,12 @@ export function LivePipelineTester({
       ? `${supabaseUrl}/functions/v1/inbound-call-context`
       : `${supabaseUrl}/functions/v1/mid-call-alert`;
 
-  function buildHeaders(): Record<string, string> {
+  async function buildHeaders(): Promise<Record<string, string>> {
     const headers: Record<string, string> = { "Content-Type": "application/json" };
-    if (supabaseAnon) {
-      headers["apikey"] = supabaseAnon;
-      headers["Authorization"] = `Bearer ${supabaseAnon}`;
-    }
+    if (supabaseAnon) headers["apikey"] = supabaseAnon;
+    const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+    const token = data.session?.access_token ?? (!publicSafe ? supabaseAnon : supabaseAnon);
+    if (token) headers["Authorization"] = `Bearer ${token}`;
     return headers;
   }
 
@@ -137,7 +138,7 @@ export function LivePipelineTester({
     setErrorMsg(null);
     const t0 = Date.now();
     try {
-      const headers = buildHeaders();
+      const headers = await buildHeaders();
       if (mode === "analyze") {
         if (!transcriptText.trim()) return;
         const res = await fetch(activeEndpointUrl, {

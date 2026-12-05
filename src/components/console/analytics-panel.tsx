@@ -101,7 +101,7 @@ export function AnalyticsPanel({
               : "—"}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            UCLA-3 medio: {summary?.avg_ucla_30d ?? "—"}/6 · Yesavage GDS-5: {summary?.avg_yesavage_30d ?? "—"}/5
+            UCLA-3 medio: {summary?.avg_ucla_30d ?? "—"}/9 · Yesavage GDS-5: {summary?.avg_yesavage_30d ?? "—"}/5
           </p>
         </div>
 
