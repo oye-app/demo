@@ -1,0 +1,11 @@
+{
+  "name": "oye-executive",
+  "displayName": "OYE Executive Operating Suite",
+  "version": "1.0.0",
+  "description": "Cuerpo directivo y operativo autónomo de OYE (CEO, CTO, Clínica, Operaciones, CISO/RGPD, Ventas B2B, Finanzas y Crecimiento) conectado a la estructura departamental en company/ y complementado con ECC.",
+  "suggestedPrompts": [
+    "Activa @oye-ceo-strategist y @oye-ciso-compliance para auditar qué falta para cerrar el primer piloto B2B real sin riesgos",
+    "Prepara con @oye-b2b-deal-desk y @oye-cfo-economics una propuesta de piloto de 30 días para Sanitas o un ayuntamiento de 2.500 mayores",
+    "Ejecuta el oye-release-gate completo sobre el estado actual del repositorio, Supabase y Vercel"
+  ]
+}
