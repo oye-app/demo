@@ -35,3 +35,7 @@ dist-ssr
 .output
 .netlify
 .wrangler
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/

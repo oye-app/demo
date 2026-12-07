@@ -18,10 +18,10 @@ import {
 } from "@/lib/enterprise-demo";
 
 export function CohortRoiSimulator() {
-  const [activePresetId, setActivePresetId] = useState<EnterprisePreset["id"]>("aseguradora");
+  const [activePresetId, setActivePresetId] = useState<EnterprisePreset["id"]>("teleasistencia");
   const [seniors, setSeniors] = useState<number>(2500);
   const [eeaSharePct, setEeaSharePct] = useState<number>(90);
-  const [greenFilterRatePct, setGreenFilterRatePct] = useState<number>(85);
+  const [greenFilterRatePct, setGreenFilterRatePct] = useState<number>(86);
   const [baselineKey, setBaselineKey] = useState<BaselineBenchmarkKey>("telecare_es");
   const [orgName, setOrgName] = useState<string>("Organización Evaluadora");
   const [copiedProposal, setCopiedProposal] = useState(false);
@@ -193,7 +193,7 @@ export function CohortRoiSimulator() {
                 aria-label="Número de mayores en seguimiento"
                 min={100}
                 max={50000}
-                step={100}
+                step={50}
                 value={seniors}
                 onChange={(e) => setSeniors(Number(e.target.value))}
                 className="w-full accent-primary cursor-pointer"
@@ -217,7 +217,7 @@ export function CohortRoiSimulator() {
                 aria-label="Porcentaje de líneas España y Espacio Económico Europeo"
                 min={40}
                 max={100}
-                step={2}
+                step={1}
                 value={eeaSharePct}
                 onChange={(e) => setEeaSharePct(Number(e.target.value))}
                 className="w-full accent-primary cursor-pointer"

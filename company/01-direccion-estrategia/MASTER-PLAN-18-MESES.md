@@ -32,7 +32,7 @@
   - `[PENDIENTE]` Configurar región **Twilio EEA**, priorizar números fijos frente a móviles internacionales y enlazar en producción Make/ElevenLabs los webhooks firmados + cron externo de `sla-watchdog` (`x-cron-secret`).
 - **Gate de calidad técnico:**
   - `[HECHO]` Resueltas las aserciones de `src/test/call-logs.test.tsx`, corregido `TS4111` en `vite.config.ts` y añadida batería de seguridad y readiness (`security-hardening.test.ts`, `production-readiness.test.ts`).
-  - `[PENDIENTE]` Desplegar smoke E2E (Playwright) previo al onboarding B2B.
+  - `[HECHO]` Suite smoke E2E real en Google Chrome (`playwright.config.ts` / `e2e/oye-critical.spec.ts` para Desktop y Móvil) + monitor de uptime y alertas en **Sentry EU (`oye-platform`)**.
 
 ### Fase 1 · Primer Piloto Real Controlado (`Meses 1–2`) `[OBJETIVO]`
 - **Alcance:** `10–50` personas mayores reales con 1 ONG o ayuntamiento piloto sobre el entorno multi-tenant aislado por `org_id` (aislamiento ya implementado en `20261205_console_multitenant_rpcs.sql`; onboarding B2B y telefonía Twilio EEA `[PENDIENTE]`).
