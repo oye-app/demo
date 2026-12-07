@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -18,6 +19,7 @@ import { BigButton, Screen } from "@/components/oye";
 import { PersonGate } from "@/components/person-context";
 import { personSearch, usePerson } from "@/lib/people";
 import { useMe } from "@/lib/auth";
+import { supabase } from "@/integrations/supabase/client";
 import { SCENARIOS, type ScenarioKey } from "@/lib/scenarios";
 import { analyzeCall, startCall, type CallAnalysis } from "@/lib/call.functions";
 import { MOOD, NEED, lonelyLabel, timeAgo, useAlerts } from "@/lib/alerts";
@@ -78,9 +80,29 @@ function Call() {
   const analyze = useServerFn(analyzeCall);
   const triggerOutbound = useServerFn(startCall);
   const linesRef = useRef(SCENARIOS.bien.lines("Carmen"));
+  const personNameRef = useRef(name.trim() || "Carmen");
   const { data: all = [] } = useAlerts();
   const { data: allLogs = [] } = useAllCallLogs(sid);
   const past = all.filter((a) => a.senior_id === sid).slice(0, 3);
+  const { data: care } = useQuery({
+    queryKey: ["care-key-contact", user.id, sid],
+    enabled: Boolean(sid),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("senior_care")
+        .select("key_contact_name, key_contact_phone")
+        .eq("senior_id", sid ?? "")
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const keyContact =
+    care?.key_contact_name || care?.key_contact_phone
+      ? { name: care.key_contact_name, phone: care.key_contact_phone }
+      : undefined;
 
   // Realtime + polled subscription to the latest call_log in Supabase
   const { data: latestLog, refetch: refetchLog } = useLatestCallLog(sid);
@@ -93,16 +115,16 @@ function Call() {
       (!activeConvId && !callStartedAt));
 
   const activeLog: CallLogRow | null =
-    mode === "real" && !isCurrentCallLog
-      ? null
-      : latestLog ?? null;
+    mode === "real" && !isCurrentCallLog ? null : (latestLog ?? null);
 
   const isRealActive =
     mode === "real" ||
-    Boolean(latestLog && ["llamando", "urgencia_en_curso", "analizando"].includes(latestLog.status));
+    Boolean(
+      latestLog && ["llamando", "urgencia_en_curso", "analizando"].includes(latestLog.status),
+    );
 
   const isCompleted = Boolean(
-    activeLog && ["completada", "rechazada", "no_contesta", "error"].includes(activeLog.status)
+    activeLog && ["completada", "rechazada", "no_contesta", "error"].includes(activeLog.status),
   );
 
   // Elapsed timer while call is running
@@ -148,18 +170,46 @@ function Call() {
     }
   }
 
+  const isMountedRef = useRef(true);
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (refreshTimerRef.current) {
+        clearTimeout(refreshTimerRef.current);
+        refreshTimerRef.current = null;
+      }
+    };
+  }, []);
+
   async function handleManualRefresh() {
+    if (refreshTimerRef.current) {
+      clearTimeout(refreshTimerRef.current);
+      refreshTimerRef.current = null;
+    }
     setRefreshing(true);
-    await refetchLog();
-    setTimeout(() => setRefreshing(false), 500);
+    try {
+      await refetchLog();
+    } finally {
+      if (isMountedRef.current) {
+        refreshTimerRef.current = setTimeout(() => {
+          refreshTimerRef.current = null;
+          setRefreshing(false);
+        }, 500);
+      }
+    }
   }
 
   // Simulated call logic
   function handleStartSimulation() {
     setMode("sim");
     const n = name.trim() || "Carmen";
+    personNameRef.current = n;
     const r = Math.random();
-    const key: ScenarioKey = r < 0.4 ? "bien" : r < 0.7 ? "compania" : r < 0.9 ? "bajo" : "no_contesta";
+    const key: ScenarioKey =
+      r < 0.4 ? "bien" : r < 0.7 ? "compania" : r < 0.9 ? "bajo" : "no_contesta";
     linesRef.current = SCENARIOS[key].lines(n);
     setElapsed(0);
     setTalkStep(0);
@@ -177,23 +227,34 @@ function Call() {
     if (simPhase === "talking") {
       if (talkStep >= TALK_STEPS.length) {
         setSimPhase("think");
-        analyze({ data: { seniorId: sid ?? "", seniorName: person?.name ?? "", lines: linesRef.current } })
-          .then(async (r) => {
-            setSimResult(r);
-            setSimPhase("done");
-            await refetchLog();
-          })
-          .catch((e: Error) => {
-            setSimError(e.message || "No se pudo analizar.");
-            setSimPhase("error");
-          });
-        return;
+        return undefined;
       }
       const t = setTimeout(() => setTalkStep((s) => s + 1), 2600);
       return () => clearTimeout(t);
     }
+    if (simPhase === "think") {
+      let cancelled = false;
+      analyze({
+        data: { seniorId: sid ?? "", seniorName: personNameRef.current, lines: linesRef.current },
+      })
+        .then(async (r) => {
+          if (cancelled) return;
+          setSimResult(r);
+          setSimPhase("done");
+          await refetchLog();
+        })
+        .catch((e: unknown) => {
+          if (cancelled) return;
+          const message = e instanceof Error ? e.message : "";
+          setSimError(message || "No se pudo analizar.");
+          setSimPhase("error");
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
     return undefined;
-  }, [mode, simPhase, talkStep]);
+  }, [analyze, mode, refetchLog, sid, simPhase, talkStep]);
 
   const n = name.trim() || "Carmen";
 
@@ -202,7 +263,8 @@ function Call() {
     const callControls = (
       <div className="space-y-2.5">
         <BigButton disabled={callingReal} onClick={handleStartRealCall}>
-          <Phone className="size-5" /> {callingReal ? "Iniciando..." : `Llamar a ${n} ahora (real)`}
+          <Phone aria-hidden="true" className="size-5" />{" "}
+          {callingReal ? "Iniciando..." : `Llamar a ${n} ahora (real)`}
         </BigButton>
         <BigButton tone="quiet" onClick={handleStartSimulation}>
           Simulación rápida de demostración
@@ -217,9 +279,10 @@ function Call() {
             <div className="space-y-4">
               <div className="rounded-3xl border bg-card p-6 shadow-card space-y-4">
                 <div>
-                  <h2 className="text-2xl font-extrabold">Acompañamiento telefónico a {n}</h2>
+                  <h1 className="text-2xl font-extrabold">Acompañamiento telefónico a {n}</h1>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    OYE realiza llamadas de voz natural, detecta urgencias intra-llamada y actualiza el informe geriátrico en tiempo real.
+                    OYE realiza llamadas de voz natural, detecta urgencias intra-llamada y actualiza
+                    el informe geriátrico en tiempo real.
                   </p>
                 </div>
                 {callControls}
@@ -227,19 +290,37 @@ function Call() {
 
               {latestLog && (
                 <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Último informe de llamada
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handleManualRefresh}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline cursor-pointer"
-                    >
-                      <RefreshCw className={`size-3 ${refreshing ? "animate-spin" : ""}`} /> Actualizar
-                    </button>
+                    </h2>
+                    <div className="flex items-center gap-1">
+                      <Link
+                        to="/historial"
+                        search={{ sid }}
+                        className="inline-flex min-h-10 items-center rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-secondary/70"
+                      >
+                        Ver detalle
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={handleManualRefresh}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-secondary/70 cursor-pointer"
+                      >
+                        <RefreshCw
+                          aria-hidden="true"
+                          className={`size-3.5 ${refreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
+                        />
+                        Actualizar
+                      </button>
+                    </div>
                   </div>
-                  <SituationReportCard log={latestLog} showExecutiveOnly={false} onRetryCall={handleStartRealCall} />
+                  <SituationReportCard
+                    log={latestLog}
+                    variant="family-summary"
+                    keyContact={keyContact}
+                    onRetryCall={handleStartRealCall}
+                  />
                 </div>
               )}
             </div>
@@ -259,26 +340,42 @@ function Call() {
           <div>
             <h1 className="mt-2 text-2xl font-extrabold">Acompañamiento a {n}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              OYE llama por teléfono, conversa con calidez y actualiza el informe geriátrico en tiempo real.
+              OYE llama por teléfono, conversa con calidez y actualiza el resumen de bienestar en
+              tiempo real.
             </p>
           </div>
 
           {latestLog && (
             <div>
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Último informe de llamada
-                </p>
-                <button
-                  type="button"
-                  onClick={handleManualRefresh}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-                >
-                  <RefreshCw className={`size-3 ${refreshing ? "animate-spin" : ""}`} /> Actualizar
-                </button>
+                </h2>
+                <div className="flex items-center gap-1">
+                  <Link
+                    to="/historial"
+                    search={{ sid }}
+                    className="inline-flex min-h-10 items-center rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-secondary/70"
+                  >
+                    Ver detalle
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleManualRefresh}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold text-primary hover:bg-secondary/70"
+                  >
+                    <RefreshCw
+                      aria-hidden="true"
+                      className={`size-3.5 ${refreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
+                    />
+                    Actualizar
+                  </button>
+                </div>
               </div>
               <SituationReportCard
                 log={latestLog}
+                variant="family-summary"
+                keyContact={keyContact}
                 onRetryCall={handleStartRealCall}
               />
             </div>
@@ -319,6 +416,7 @@ function Call() {
         }
       >
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pb-4">
+          <h1 className="sr-only">{isCompleted ? `Informe de ${n}` : `Llamando a ${n}`}</h1>
           {/* Active Call Live Banner */}
           {!isCompleted && (
             <section
@@ -326,42 +424,49 @@ function Call() {
               aria-live="polite"
             >
               <span className="relative grid size-24 place-items-center rounded-full bg-primary text-primary-foreground shadow-cta">
-                <span className="animate-ring absolute inset-0 rounded-full bg-primary" />
-                <Phone className="relative size-10 animate-pulse" />
+                <span className="animate-ring motion-reduce:animate-none absolute inset-0 rounded-full bg-primary" />
+                <Phone
+                  aria-hidden="true"
+                  className="relative size-10 animate-pulse motion-reduce:animate-none"
+                />
               </span>
               <div>
-                <p className="text-2xl font-extrabold">
+                <p className="text-2xl font-extrabold tabular-nums">
                   {isAnalyzing
                     ? "Analizando conversación..."
                     : isEmergency
-                    ? "¡Alerta crítica en la llamada!"
-                    : elapsed < 6
-                    ? `Marcando a ${n}…`
-                    : `En llamada · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`}
+                      ? "¡Alerta crítica en la llamada!"
+                      : elapsed < 6
+                        ? `Marcando a ${n}…`
+                        : `En llamada · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {isAnalyzing
                     ? "Evaluando escalas UCLA-3, Yesavage GDS-5 y rutinas de autocuidado"
                     : isEmergency
-                    ? "Protocolo de emergencia «Voy yo» activado en tiempo real"
-                    : "Atienda su teléfono y converse con OYE; al colgar se generará el informe automáticamente."}
+                      ? "Protocolo de emergencia «Voy yo» activado en tiempo real"
+                      : "Atienda su teléfono y converse con OYE; al colgar se generará el informe automáticamente."}
                 </p>
               </div>
 
               {/* Live progress steps */}
               <ul className="w-full space-y-2 pt-2 text-left text-xs font-semibold">
                 <li className="flex items-center gap-2.5 rounded-2xl bg-primary/10 p-3 text-primary">
-                  <CheckCircle2 className="size-4 shrink-0 text-success" />
+                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0 text-emerald-800" />
                   <span>1. Conexión telefónica iniciada con {n}</span>
                 </li>
                 <li
                   className={`flex items-center gap-2.5 rounded-2xl p-3 ${
-                    elapsed >= 5 ? "bg-primary/10 text-primary" : "bg-muted/60 text-muted-foreground"
+                    elapsed >= 5
+                      ? "bg-primary/10 text-primary"
+                      : "bg-muted/60 text-muted-foreground"
                   }`}
                 >
                   <span
                     className={`size-2.5 shrink-0 rounded-full ${
-                      elapsed >= 5 ? "animate-pulse bg-primary" : "bg-muted-foreground/40"
+                      elapsed >= 5
+                        ? "animate-pulse motion-reduce:animate-none bg-primary"
+                        : "bg-muted-foreground/40"
                     }`}
                   />
                   <span>2. Conversación de acompañamiento con IA (ElevenLabs)</span>
@@ -373,10 +478,12 @@ function Call() {
                 >
                   <span
                     className={`size-2.5 shrink-0 rounded-full ${
-                      isAnalyzing ? "animate-pulse bg-primary" : "bg-muted-foreground/40"
+                      isAnalyzing
+                        ? "animate-pulse motion-reduce:animate-none bg-primary"
+                        : "bg-muted-foreground/40"
                     }`}
                   />
-                  <span>3.Al colgar: análisis geriátrico y actualización en vivo</span>
+                  <span>3. Al colgar: análisis geriátrico y actualización en vivo</span>
                 </li>
               </ul>
 
@@ -385,7 +492,10 @@ function Call() {
                 onClick={handleManualRefresh}
                 className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-secondary px-4 py-2 text-xs font-bold text-primary hover:bg-secondary/80"
               >
-                <RefreshCw className={`size-3.5 ${refreshing ? "animate-spin" : ""}`} />
+                <RefreshCw
+                  aria-hidden="true"
+                  className={`size-3.5 ${refreshing ? "animate-spin motion-reduce:animate-none" : ""}`}
+                />
                 {refreshing ? "Actualizando estado..." : "Ya corté · Actualizar informe ahora"}
               </button>
             </section>
@@ -394,16 +504,30 @@ function Call() {
           {/* Completed or Urgent Banner + Full Situation Report Card */}
           {isCompleted && activeLog && (
             <>
-              <div className="flex items-center justify-between rounded-2xl bg-success/15 px-4 py-2.5 text-xs font-bold text-success">
+              <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800">
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="size-4" /> Llamada finalizada · Informe actualizado en tiempo real
+                  <CheckCircle2 aria-hidden="true" className="size-4" /> Llamada finalizada ·
+                  Informe actualizado en tiempo real
                 </span>
               </div>
-              <SituationReportCard log={activeLog} onRetryCall={handleStartRealCall} />
+              {activeLog.status !== "completada" && (
+                <h2 className="sr-only">Resultado de la llamada</h2>
+              )}
+              <SituationReportCard
+                log={activeLog}
+                variant="family-summary"
+                keyContact={keyContact}
+                onRetryCall={handleStartRealCall}
+              />
             </>
           )}
 
-          {isEmergency && activeLog && <SituationReportCard log={activeLog} />}
+          {isEmergency && activeLog && (
+            <>
+              <h2 className="sr-only">Urgencia detectada en llamada</h2>
+              <SituationReportCard log={activeLog} keyContact={keyContact} />
+            </>
+          )}
         </div>
       </Screen>
     );
@@ -434,14 +558,23 @@ function Call() {
       }
     >
       <div className="min-h-0 flex-1 overflow-y-auto">
+        <h1 className="sr-only">
+          {live ? `Llamada simulada a ${n}` : `Resultado de llamada a ${n}`}
+        </h1>
         {live && (
-          <section className="flex h-full flex-col items-center justify-center gap-5 text-center" aria-live="polite">
+          <section
+            className="flex h-full flex-col items-center justify-center gap-5 text-center"
+            aria-live="polite"
+          >
             <span className="relative grid size-24 place-items-center rounded-full bg-primary text-primary-foreground shadow-cta">
-              <span className="animate-ring absolute inset-0 rounded-full bg-primary" />
-              <Phone className="relative size-10 animate-pulse" />
+              <span className="animate-ring motion-reduce:animate-none absolute inset-0 rounded-full bg-primary" />
+              <Phone
+                aria-hidden="true"
+                className="relative size-10 animate-pulse motion-reduce:animate-none"
+              />
             </span>
             <div>
-              <p className="text-2xl font-extrabold">
+              <p className="text-2xl font-extrabold tabular-nums">
                 {simPhase === "ringing"
                   ? "Llamando…"
                   : `En llamada · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`}
@@ -459,16 +592,18 @@ function Call() {
                       i < talkStep
                         ? "bg-card text-muted-foreground"
                         : i === talkStep
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground/50"
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground"
                     }`}
                   >
                     {i < talkStep ? (
-                      <Check className="size-4 shrink-0 text-success" />
+                      <Check aria-hidden="true" className="size-4 shrink-0 text-emerald-800" />
                     ) : (
                       <span
                         className={`size-2.5 shrink-0 rounded-full ${
-                          i === talkStep ? "animate-pulse bg-primary" : "bg-muted"
+                          i === talkStep
+                            ? "animate-pulse motion-reduce:animate-none bg-primary"
+                            : "bg-muted"
                         }`}
                       />
                     )}
@@ -482,16 +617,21 @@ function Call() {
         {simPhase === "think" && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <span className="grid size-20 place-items-center rounded-full bg-secondary text-primary">
-              <Sparkles className="size-9 animate-pulse" />
+              <Sparkles
+                aria-hidden="true"
+                className="size-9 animate-pulse motion-reduce:animate-none"
+              />
             </span>
             <p className="text-xl font-extrabold">La IA está entendiendo la llamada…</p>
-            <p className="text-sm text-muted-foreground">Ánimo, señales y si hace falta avisar a alguien</p>
+            <p className="text-sm text-muted-foreground">
+              Ánimo, señales y si hace falta avisar a alguien
+            </p>
           </div>
         )}
         {simPhase === "error" && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <span className="grid size-20 place-items-center rounded-full bg-destructive/10 text-destructive">
-              <PhoneOff className="size-9" />
+              <PhoneOff aria-hidden="true" className="size-9" />
             </span>
             <p role="alert" className="font-semibold text-destructive">
               {simError}
@@ -514,11 +654,13 @@ function Result({ r, name }: { r: CallAnalysis; name: string }) {
   ];
   return (
     <section className="animate-rise rounded-3xl bg-card p-5 shadow-card" aria-live="polite">
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-primary uppercase">
-          <Sparkles className="size-4" /> Lo que ha entendido la IA
-        </p>
-        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold">{r.durationMin} min estimados · demo</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-primary uppercase">
+          <Sparkles aria-hidden="true" className="size-4" /> Lo que ha entendido la IA
+        </h2>
+        <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold tabular-nums">
+          {r.durationMin} min estimados · demo
+        </span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${m.chip}`}>{m.label}</span>
@@ -532,7 +674,7 @@ function Result({ r, name }: { r: CallAnalysis; name: string }) {
       <p className="mt-3 leading-snug">{r.summary}</p>
       {r.memory && (
         <p className="mt-3 flex gap-2 rounded-2xl bg-secondary p-3 text-sm text-secondary-foreground">
-          <Brain className="size-4 shrink-0 mt-0.5" />
+          <Brain aria-hidden="true" className="size-4 shrink-0 mt-0.5" />
           <span>
             <b>{TREND[r.trend]}</b> · {r.memory}
           </span>
@@ -550,18 +692,38 @@ function Result({ r, name }: { r: CallAnalysis; name: string }) {
       <AlertTimeline a={{ status: needsHuman ? "open" : "closed", volunteer_name: "" }} />
       <ul className="mt-4 space-y-2 border-t pt-4">
         {notified.map(({ Icon, label, on }) => (
-          <li key={label} className={`flex items-center gap-3 ${on ? "" : "text-muted-foreground"}`}>
-            <Icon className="size-5" /> <span className="flex-1 font-semibold">{label}</span>
-            {on ? <Check className="size-5 text-success" /> : <span className="text-xs">No hace falta</span>}
+          <li
+            key={label}
+            className={`flex items-center gap-3 ${on ? "" : "text-muted-foreground"}`}
+          >
+            <Icon aria-hidden="true" className="size-5" />{" "}
+            <span className="flex-1 font-semibold">{label}</span>
+            {on ? (
+              <Check aria-hidden="true" className="size-5 text-emerald-800" />
+            ) : (
+              <span className="text-xs">No hace falta</span>
+            )}
           </li>
         ))}
       </ul>
-      {!needsHuman && <p className="mt-3 text-sm text-muted-foreground">{name} está bien. Mañana, otra llamada.</p>}
+      {!needsHuman && r.mood === "bien" && r.loneliness < 6 && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {name} está bien. Mañana, otra llamada.
+        </p>
+      )}
+      <p className="mt-3 border-t border-border/60 pt-2.5 text-[11px] font-medium text-muted-foreground">
+        Simulación de demostración · Estimación orientativa. No es un diagnóstico.
+      </p>
     </section>
   );
 }
 
-const TREND = { mejor: "Va mejor", igual: "Sigue igual", peor: "Va peor", nuevo: "Primera llamada" } as const;
+const TREND = {
+  mejor: "Va mejor",
+  igual: "Sigue igual",
+  peor: "Va peor",
+  nuevo: "Primera llamada",
+} as const;
 
 function Memory({
   logs,
@@ -572,34 +734,51 @@ function Memory({
   past: ReturnType<typeof useAlerts>["data"] & object;
   name: string;
 }) {
-  const completedLogs = logs.filter((l) => l.status === "completada" && (l.report?.oye_recuerda_insight || l.report?.summary)).slice(0, 3);
+  const completedLogs = logs
+    .filter(
+      (l) => l.status === "completada" && (l.report?.oye_recuerda_insight || l.report?.summary),
+    )
+    .slice(0, 3);
 
   if (completedLogs.length > 0) {
     return (
-      <section className="rounded-2xl bg-card p-4 shadow-card" aria-label={`Lo que OYE recuerda de ${name}`}>
+      <section
+        className="rounded-2xl bg-card p-4 shadow-card"
+        aria-label={`Lo que OYE recuerda de ${name}`}
+      >
         <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-primary uppercase">
-          <Brain className="size-4" /> OYE recuerda de {name}
+          <Brain aria-hidden="true" className="size-4" /> OYE recuerda de {name}
         </p>
         <ul className="mt-2.5 space-y-2">
-          {completedLogs.map((l) => (
-            <li key={l.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
-              <span
-                className={`mt-1.5 size-2.5 shrink-0 rounded-full ${
-                  l.nivel_alerta === "ROJO"
-                    ? "bg-destructive"
-                    : l.nivel_alerta === "AMARILLO"
-                    ? "bg-warning"
-                    : "bg-success"
-                }`}
-              />
-              <span className="flex-1 text-foreground">
-                {l.report?.oye_recuerda_insight || l.report?.summary}
-              </span>
-              <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">
-                {timeAgo(l.created_at)}
-              </span>
-            </li>
-          ))}
+          {completedLogs.map((l) => {
+            const levelLabel =
+              l.nivel_alerta === "ROJO"
+                ? "Alerta roja"
+                : l.nivel_alerta === "AMARILLO"
+                  ? "Seguimiento amarillo"
+                  : "En verde";
+            return (
+              <li key={l.id} className="flex items-start gap-2.5 text-xs leading-relaxed">
+                <span
+                  aria-hidden="true"
+                  className={`mt-1.5 size-2.5 shrink-0 rounded-full ${
+                    l.nivel_alerta === "ROJO"
+                      ? "bg-destructive"
+                      : l.nivel_alerta === "AMARILLO"
+                        ? "bg-amber-700"
+                        : "bg-success"
+                  }`}
+                />
+                <span className="sr-only">{levelLabel}: </span>
+                <span className="flex-1 text-foreground">
+                  {l.report?.oye_recuerda_insight || l.report?.summary}
+                </span>
+                <span className="shrink-0 text-[11px] font-semibold text-muted-foreground tabular-nums">
+                  {timeAgo(l.created_at)}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </section>
     );
@@ -607,27 +786,37 @@ function Memory({
 
   if (!past.length) {
     return (
-      <p className="rounded-2xl bg-muted p-3 text-sm text-muted-foreground">Primera llamada a {name}.</p>
+      <p className="rounded-2xl bg-muted p-3 text-sm text-muted-foreground">
+        Primera llamada a {name}.
+      </p>
     );
   }
 
   return (
-    <section className="rounded-2xl bg-card p-3 shadow-card" aria-label={`Lo que OYE recuerda de ${name}`}>
+    <section
+      className="rounded-2xl bg-card p-3 shadow-card"
+      aria-label={`Lo que OYE recuerda de ${name}`}
+    >
       <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-primary uppercase">
-        <Brain className="size-4" /> OYE recuerda
+        <Brain aria-hidden="true" className="size-4" /> OYE recuerda
       </p>
       <ul className="mt-2 space-y-1.5">
-        {past.map((a) => (
-          <li key={a.id} className="flex items-start gap-2 text-sm">
-            <span
-              className={`mt-1.5 size-2.5 shrink-0 rounded-full ${
-                MOOD[a.mood as keyof typeof MOOD]?.dot ?? "bg-muted"
-              }`}
-            />
-            <span className="line-clamp-1 flex-1">{a.memory_note || a.summary}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">{timeAgo(a.created_at)}</span>
-          </li>
-        ))}
+        {past.map((a) => {
+          const moodInfo = MOOD[a.mood as keyof typeof MOOD];
+          return (
+            <li key={a.id} className="flex items-start gap-2 text-sm">
+              <span
+                aria-hidden="true"
+                className={`mt-1.5 size-2.5 shrink-0 rounded-full ${moodInfo?.dot ?? "bg-muted"}`}
+              />
+              {moodInfo?.label && <span className="sr-only">{moodInfo.label}: </span>}
+              <span className="line-clamp-1 flex-1">{a.memory_note || a.summary}</span>
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {timeAgo(a.created_at)}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

@@ -1,7 +1,17 @@
 import { createFileRoute, useBlocker, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Pill, CalendarDays, Cake, HeartHandshake, Sparkles, Download, Trash2, AlertTriangle } from "lucide-react";
+import {
+  KeyRound,
+  Pill,
+  CalendarDays,
+  Cake,
+  HeartHandshake,
+  Sparkles,
+  Download,
+  Trash2,
+  AlertTriangle,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -32,7 +42,10 @@ export const Route = createFileRoute("/_authenticated/persona")({
   head: () => ({
     meta: [
       { title: "Ficha de la persona · OYE" },
-      { name: "description", content: "Agenda, contacto con llave y medida de soledad de cada persona mayor." },
+      {
+        name: "description",
+        content: "Agenda, contacto con llave y medida de soledad de cada persona mayor.",
+      },
       { property: "og:title", content: "Ficha de la persona · OYE" },
       { property: "og:description", content: "Lo que OYE necesita saber para cuidar mejor." },
       { property: "og:type", content: "website" },
@@ -57,6 +70,7 @@ function PersonPage() {
     return (
       <Screen title="Ficha de la persona">
         <div className="space-y-6 pb-6">
+          <h1 className="sr-only">Ficha de {name ? personDisplayName(name) : "la persona"}</h1>
           {name ? <WellbeingCard senior={personDisplayName(name)} seniorId={sid} /> : null}
           {name && sid ? (
             <RgpdExportBar
@@ -66,20 +80,31 @@ function PersonPage() {
             />
           ) : null}
           {!name ? (
-            <p className="pt-10 text-center text-muted-foreground">Aún no hay personas. Haga una primera llamada.</p>
+            <p className="pt-10 text-center text-muted-foreground">
+              Aún no hay personas. Haga una primera llamada.
+            </p>
           ) : (
             <div className="grid gap-6 lg:grid-cols-2 items-start">
               <div className="space-y-2">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
                   Agenda, medicación y contacto con llave
                 </h2>
-                <Agenda key={`agenda-${sid}`} name={name} seniorId={sid ?? ""} erased={erasedBypass} />
+                <Agenda
+                  key={`agenda-${sid}`}
+                  name={name}
+                  seniorId={sid ?? ""}
+                  erased={erasedBypass}
+                />
               </div>
               <div className="space-y-2">
                 <h2 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
                   Evolución de soledad UCLA-3 y resumen semanal
                 </h2>
-                <Loneliness key={`loneliness-${sid}`} name={personDisplayName(name)} seniorId={sid} />
+                <Loneliness
+                  key={`loneliness-${sid}`}
+                  name={personDisplayName(name)}
+                  seniorId={sid}
+                />
               </div>
             </div>
           )}
@@ -90,7 +115,9 @@ function PersonPage() {
 
   return (
     <Screen title="Ficha de la persona">
+      <h1 className="sr-only">Ficha de {name ? personDisplayName(name) : "la persona"}</h1>
       <Segmented
+        ariaLabel="Secciones de la ficha"
         value={tab}
         onChange={setTab}
         items={[
@@ -108,7 +135,9 @@ function PersonPage() {
           />
         ) : null}
         {!name ? (
-          <p className="pt-10 text-center text-muted-foreground">Aún no hay personas. Haga una primera llamada.</p>
+          <p className="pt-10 text-center text-muted-foreground">
+            Aún no hay personas. Haga una primera llamada.
+          </p>
         ) : tab === "agenda" ? (
           <Agenda key={sid} name={name} seniorId={sid ?? ""} erased={erasedBypass} />
         ) : (
@@ -119,10 +148,22 @@ function PersonPage() {
   );
 }
 
-function Agenda({ name, seniorId, erased = false }: { name: string; seniorId: string; erased?: boolean }) {
+function Agenda({
+  name,
+  seniorId,
+  erased = false,
+}: {
+  name: string;
+  seniorId: string;
+  erased?: boolean;
+}) {
   const { user } = useMe();
   const qc = useQueryClient();
-  const { data, isLoading, error: loadError } = useQuery({
+  const {
+    data,
+    isLoading,
+    error: loadError,
+  } = useQuery({
     queryKey: ["care", user.id, seniorId],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -145,7 +186,13 @@ function Agenda({ name, seniorId, erased = false }: { name: string; seniorId: st
   });
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
-  const empty = { key_contact_name: "", key_contact_phone: "", meds: "", appointments: "", birthday: "" };
+  const empty = {
+    key_contact_name: "",
+    key_contact_phone: "",
+    meds: "",
+    appointments: "",
+    birthday: "",
+  };
   const baseline = data
     ? {
         key_contact_name: data.key_contact_name,
@@ -156,7 +203,11 @@ function Agenda({ name, seniorId, erased = false }: { name: string; seniorId: st
       }
     : empty;
   const dirty = !erased && JSON.stringify(f) !== JSON.stringify(baseline) && !saved;
-  const blocker = useBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: dirty, withResolver: true });
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirty,
+    enableBeforeUnload: dirty,
+    withResolver: true,
+  });
   useEffect(() => {
     if (blocker.status !== "blocked") return;
     const onKey = (ev: KeyboardEvent) => {
@@ -168,16 +219,18 @@ function Agenda({ name, seniorId, erased = false }: { name: string; seniorId: st
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [blocker]);
+  const hydratedSeniorRef = useRef<string | null>(null);
   useEffect(() => {
-    if (data)
-      setF({
-        key_contact_name: data.key_contact_name,
-        key_contact_phone: data.key_contact_phone,
-        meds: data.meds,
-        appointments: data.appointments,
-        birthday: data.birthday,
-      });
-  }, [data]);
+    if (!data?.id || hydratedSeniorRef.current === seniorId) return;
+    hydratedSeniorRef.current = seniorId;
+    setF({
+      key_contact_name: data.key_contact_name ?? "",
+      key_contact_phone: data.key_contact_phone ?? "",
+      meds: data.meds ?? "",
+      appointments: data.appointments ?? "",
+      birthday: data.birthday ?? "",
+    });
+  }, [data, seniorId]);
 
   async function save(e?: React.FormEvent) {
     e?.preventDefault();
@@ -187,10 +240,14 @@ function Agenda({ name, seniorId, erased = false }: { name: string; seniorId: st
     }
     setBusy(true);
     try {
-      const clean = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim().slice(0, 300)])) as typeof f;
+      const clean = Object.fromEntries(
+        Object.entries(f).map(([k, v]) => [k, v.trim().slice(0, 300)]),
+      ) as typeof f;
       const { error } = data
         ? await supabase.from("senior_care").update(clean).eq("id", data.id)
-        : await supabase.from("senior_care").insert({ ...clean, senior_id: seniorId, senior_name: name, created_by: user.id });
+        : await supabase
+            .from("senior_care")
+            .insert({ ...clean, senior_id: seniorId, senior_name: name, created_by: user.id });
       if (error) {
         toast.error("No se pudo guardar. Inténtelo otra vez.");
         return;
@@ -206,10 +263,16 @@ function Agenda({ name, seniorId, erased = false }: { name: string; seniorId: st
     }
   }
 
-  const field = (k: keyof typeof f, label: string, ph: string, Icon: typeof Pill, type = "text") => (
+  const field = (
+    k: keyof typeof f,
+    label: string,
+    ph: string,
+    Icon: typeof Pill,
+    type = "text",
+  ) => (
     <label className="block">
       <span className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
-        <Icon className="size-4 text-primary" />
+        <Icon className="size-4 text-primary" aria-hidden="true" />
         {label}
       </span>
       <input
@@ -231,12 +294,41 @@ function Agenda({ name, seniorId, erased = false }: { name: string; seniorId: st
         No se pudo cargar la ficha. Vuelve a intentarlo desde Inicio.
       </p>
     );
-  if (isLoading) return <p className="pt-10 text-center text-muted-foreground">Cargando…</p>;
+  if (isLoading)
+    return (
+      <div role="status" aria-label="Cargando ficha" className="space-y-3">
+        <span className="sr-only">Cargando ficha…</span>
+        <div aria-hidden="true" className="space-y-3 rounded-3xl bg-card p-4 shadow-card">
+          <div className="h-4 w-56 max-w-full animate-pulse rounded bg-secondary motion-reduce:animate-none" />
+          {[0, 1].map((slot) => (
+            <div key={slot} className="space-y-1.5">
+              <div className="h-4 w-32 max-w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+              <div className="h-12 w-full animate-pulse rounded-xl bg-secondary/70 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+        <div aria-hidden="true" className="space-y-3 rounded-3xl bg-card p-4 shadow-card">
+          <div className="h-4 w-52 max-w-full animate-pulse rounded bg-secondary motion-reduce:animate-none" />
+          {[0, 1, 2].map((slot) => (
+            <div key={slot} className="space-y-1.5">
+              <div className="h-4 w-28 max-w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+              <div className="h-12 w-full animate-pulse rounded-xl bg-secondary/70 motion-reduce:animate-none" />
+            </div>
+          ))}
+        </div>
+        <div
+          aria-hidden="true"
+          className="h-14 w-full animate-pulse rounded-2xl bg-secondary motion-reduce:animate-none"
+        />
+      </div>
+    );
 
   return (
     <form onSubmit={save} className="space-y-3">
       <section className="space-y-3 rounded-3xl bg-card p-4 shadow-card">
-        <p className="text-sm font-semibold">Si {personDisplayName(name)} no contesta, ¿quién tiene llave?</p>
+        <p className="text-sm font-semibold">
+          Si {personDisplayName(name)} no contesta, ¿quién tiene llave?
+        </p>
         {field("key_contact_name", "Contacto con llave", "Ej.: Rosa, vecina del 2.º", KeyRound)}
         {field("key_contact_phone", "Teléfono del contacto", "600 000 000", KeyRound, "tel")}
       </section>
@@ -290,7 +382,9 @@ function Loneliness({ name, seniorId }: { name: string; seniorId?: string | unde
   const fromAlerts = alerts
     .filter((a) => a.loneliness_score != null)
     .flatMap((a) =>
-      a.loneliness_score == null ? [] : [{ score: a.loneliness_score, at: a.created_at, evidence: a.summary }]
+      a.loneliness_score == null
+        ? []
+        : [{ score: a.loneliness_score, at: a.created_at, evidence: a.summary }],
     );
 
   const scored = (fromLogs.length > 0 ? fromLogs : fromAlerts).slice(0, 8);
@@ -302,42 +396,53 @@ function Loneliness({ name, seniorId }: { name: string; seniorId?: string | unde
     <div className="space-y-3">
       <section className="rounded-3xl bg-card p-4 shadow-card">
         <div className="flex items-center gap-2">
-          <HeartHandshake className="size-5 text-primary" />
+          <HeartHandshake className="size-5 text-primary" aria-hidden="true" />
           <h2 className="font-extrabold">Cómo se siente {name}</h2>
         </div>
         {last ? (
           <>
             <p className="mt-2 text-2xl font-extrabold">
               {lonelyLabel(last.score)}{" "}
-              <span className="text-base font-semibold text-muted-foreground">· {last.score}/9 (UCLA-3)</span>
+              <span className="text-base font-semibold tabular-nums text-muted-foreground">
+                · {last.score}/9 (UCLA-3)
+              </span>
             </p>
-            {last.evidence && <p className="mt-1 text-xs italic text-muted-foreground">{last.evidence}</p>}
+            {last.evidence && (
+              <p className="mt-1 text-xs italic text-muted-foreground">{last.evidence}</p>
+            )}
             {first && (
               <p className="mt-1.5 text-sm text-muted-foreground">
                 {last.score < first.score
                   ? `Ha mejorado ${first.score - last.score} puntos desde la primera llamada`
                   : last.score > first.score
-                  ? "Ha empeorado: conviene más visitas"
-                  : "Se mantiene estable en las últimas llamadas"}
+                    ? "Ha empeorado: conviene más visitas"
+                    : "Se mantiene estable en las últimas llamadas"}
               </p>
             )}
           </>
         ) : (
-          <p className="mt-2 text-sm text-muted-foreground">Aún sin medir. La IA la calcula en la próxima llamada.</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Aún sin medir. La IA la calcula en la próxima llamada.
+          </p>
         )}
       </section>
       {scored.length > 1 && (
-        <section className="rounded-3xl bg-card p-4 shadow-card" aria-label="Evolución de la soledad">
-          <p className="mb-3 text-sm font-semibold">Evolución por llamada (escala UCLA-3 · menor es mejor)</p>
+        <section
+          className="rounded-3xl bg-card p-4 shadow-card"
+          aria-label="Evolución de la soledad"
+        >
+          <p className="mb-3 text-sm font-semibold">
+            Evolución por llamada (escala UCLA-3 · menor es mejor)
+          </p>
           <div className="flex h-24 items-end gap-2">
             {[...scored].reverse().map((s, i) => (
-              <div
-                key={`${s.at}-${i}`}
-                className="flex min-w-0 flex-1 flex-col items-center gap-1"
-              >
-                <span className="text-[10px] font-bold text-muted-foreground">{s.score}/9</span>
+              <div key={`${s.at}-${i}`} className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <span className="text-[11px] font-bold tabular-nums text-muted-foreground">
+                  {s.score}/9
+                </span>
                 <span
-                  className={`w-full rounded-t-md ${s.score >= 6 ? "bg-warning" : "bg-success"}`}
+                  aria-hidden="true"
+                  className={`w-full rounded-t-md ${s.score >= 6 ? "bg-amber-700" : "bg-success"}`}
                   style={{ height: `${Math.max(25, (s.score / max) * 100)}%` }}
                 />
               </div>
@@ -346,9 +451,10 @@ function Loneliness({ name, seniorId }: { name: string; seniorId?: string | unde
         </section>
       )}
       <p className="flex gap-2 rounded-2xl bg-secondary p-3 text-xs text-secondary-foreground">
-        <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" />
+        <Sparkles className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
         <span>
-          La IA la calcula de forma orientativa en cada llamada escuchando cómo habla {name}. Escala UCLA-3 (3 a 9): 3–5 sin riesgo de soledad; 6–9 requiere mayor acompañamiento.
+          La IA la calcula de forma orientativa en cada llamada escuchando cómo habla {name}. Escala
+          UCLA-3 (3 a 9): 3–5 sin riesgo de soledad; 6–9 requiere mayor acompañamiento.
         </span>
       </p>
       <FamilyWeeklyDigest seniorName={name} seniorId={seniorId} logs={callLogs} />
@@ -373,21 +479,42 @@ function RgpdExportBar({
   const [eraseOpen, setEraseOpen] = useState(false);
   const [confirmStep, setConfirmStep] = useState<1 | 2>(1);
   const [erasing, setErasing] = useState(false);
+  const revokeTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+
+  useEffect(() => {
+    return () => {
+      for (const timer of revokeTimersRef.current) {
+        clearTimeout(timer);
+      }
+      revokeTimersRef.current = [];
+    };
+  }, []);
 
   async function handleExport() {
     setExporting(true);
     try {
-      const { data, error } = await supabase.rpc("export_senior_rgpd_data" as never, {
-        _senior_id: seniorId,
-      } as never);
+      const { data, error } = await supabase.rpc(
+        "export_senior_rgpd_data" as never,
+        {
+          _senior_id: seniorId,
+        } as never,
+      );
       if (error || !data) throw error ?? new Error("Sin datos exportables");
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json;charset=utf-8",
+      });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `oye-rgpd-${name.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      const timer = setTimeout(() => {
+        URL.revokeObjectURL(url);
+        revokeTimersRef.current = revokeTimersRef.current.filter((entry) => entry !== timer);
+      }, 60_000);
+      revokeTimersRef.current.push(timer);
       toast.success("Historial RGPD exportado en JSON");
     } catch {
       toast.error("No se pudo exportar el historial RGPD.");
@@ -405,10 +532,12 @@ function RgpdExportBar({
       if (error) {
         const msg = error.message || "";
         if (msg.includes("Active visit")) {
-          toast.error("Hay una visita voluntaria en curso; finalízala antes de suprimir el expediente.");
+          toast.error(
+            "Hay una visita voluntaria en curso; finalízala antes de suprimir el expediente.",
+          );
         } else if (msg.includes("Protected demo fixture")) {
           toast.error(
-            "El perfil de demostración protegida (Carmen/Antonio) no puede suprimirse en el entorno sandbox; puedes probar el borrado creando una persona demo nueva."
+            "El perfil de demostración protegida (Carmen/Antonio) no puede suprimirse en el entorno sandbox; puedes probar el borrado creando una persona demo nueva.",
           );
         } else {
           toast.error("No se pudo suprimir el expediente RGPD. Inténtalo de nuevo.");
@@ -447,19 +576,19 @@ function RgpdExportBar({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border bg-card px-4 py-2.5 text-xs shadow-xs">
-      <span className="text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border bg-card px-4 py-3 text-xs shadow-xs">
+      <span className="min-w-0 text-muted-foreground">
         Derechos RGPD <strong className="text-foreground">Art. 17 y Art. 20</strong> ({name})
       </span>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={exporting || erasing}
           onClick={() => void handleExport()}
-          className="inline-flex items-center gap-1.5 rounded-xl border bg-secondary px-3 py-1.5 font-bold text-primary hover:bg-secondary/80 disabled:opacity-50"
+          className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-xl border bg-secondary px-3 py-2 text-left font-bold text-primary hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
         >
-          <Download className="size-3.5" />
-          {exporting ? "Exportando…" : "Exportar historial RGPD (JSON)"}
+          <Download className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>{exporting ? "Exportando…" : "Exportar historial RGPD (JSON)"}</span>
         </button>
 
         <AlertDialog
@@ -474,10 +603,10 @@ function RgpdExportBar({
             <button
               type="button"
               disabled={exporting || erasing}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-1.5 font-bold text-destructive hover:bg-destructive/15 disabled:opacity-50"
+              className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-left font-bold text-destructive hover:bg-destructive/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-50"
             >
-              <Trash2 className="size-3.5" />
-              Suprimir datos (Art. 17 RGPD)
+              <Trash2 className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Suprimir datos (Art. 17 RGPD)</span>
             </button>
           </AlertDialogTrigger>
           <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
@@ -485,13 +614,14 @@ function RgpdExportBar({
               <>
                 <AlertDialogHeader>
                   <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-                    <AlertTriangle className="size-5 shrink-0" />
+                    <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
                     Suprimir datos de {name} (Art. 17 RGPD)
                   </AlertDialogTitle>
                   <AlertDialogDescription asChild>
                     <div className="space-y-2 text-left text-sm text-muted-foreground">
                       <p>
-                        Esta acción anonimizará y revocará de forma permanente los siguientes datos del expediente:
+                        Esta acción anonimizará y revocará de forma permanente los siguientes datos
+                        del expediente:
                       </p>
                       <ul className="list-disc space-y-1 pl-5 text-xs text-foreground">
                         <li>Identidad, teléfono, dirección y notas personales.</li>
@@ -518,11 +648,13 @@ function RgpdExportBar({
               <>
                 <AlertDialogHeader>
                   <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-                    <AlertTriangle className="size-5 shrink-0" />
+                    <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
                     Segunda confirmación obligatoria
                   </AlertDialogTitle>
                   <AlertDialogDescription>
-                    ¿Confirmas definitivamente la supresión y anonimización de {name}? El expediente dejará de estar activo, se detendrán todas las llamadas programadas y esta operación no se puede deshacer.
+                    ¿Confirmas definitivamente la supresión y anonimización de {name}? El expediente
+                    dejará de estar activo, se detendrán todas las llamadas programadas y esta
+                    operación no se puede deshacer.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter className="gap-2 sm:gap-2">
