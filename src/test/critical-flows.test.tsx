@@ -63,6 +63,7 @@ import { BatchImportModal } from "@/components/console/batch-import-modal";
 import { SeniorEditModal } from "@/components/console/senior-edit-modal";
 import type { Alert } from "@/lib/alerts";
 import type { ConsoleCensusRow } from "@/lib/console";
+import { EnterprisePortal } from "@/components/enterprise/enterprise-portal";
 
 function renderWithQuery(ui: React.ReactElement) {
   const qc = new QueryClient({
@@ -70,7 +71,10 @@ function renderWithQuery(ui: React.ReactElement) {
       queries: { retry: false },
     },
   });
-  return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
+  return {
+    qc,
+    ...render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>),
+  };
 }
 
 const SENIOR_ID = "11111111-1111-4111-8111-111111111111";
@@ -213,7 +217,7 @@ describe("Critical user, clinical & RGPD UI flows", () => {
   it("handles volunteer VisitActions step transitions, error feedback and visit note completion", async () => {
     mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
 
-    const { rerender } = renderWithQuery(<VisitActions a={SAMPLE_ALERT} userId="vol-1" />);
+    const { qc, rerender } = renderWithQuery(<VisitActions a={SAMPLE_ALERT} userId="vol-1" />);
 
     fireEvent.click(screen.getByRole("button", { name: /Voy yo/i }));
     const alertMsg = await screen.findByRole("alert");
@@ -221,7 +225,7 @@ describe("Critical user, clinical & RGPD UI flows", () => {
 
     mocks.rpc.mockResolvedValueOnce({ data: true, error: null });
     rerender(
-      <QueryClientProvider client={new QueryClient()}>
+      <QueryClientProvider client={qc}>
         <VisitActions
           a={{ ...SAMPLE_ALERT, status: "arrived", volunteer_id: "vol-1" }}
           userId="vol-1"
@@ -304,16 +308,52 @@ describe("Critical user, clinical & RGPD UI flows", () => {
     });
   });
 
-  it("includes a valid standalone PWA manifest linked from root shell", () => {
+  it("includes a valid standalone PWA manifest with PNG icons linked from root shell", () => {
     const manifestPath = path.resolve(process.cwd(), "public/manifest.webmanifest");
     const raw = fs.readFileSync(manifestPath, "utf8");
     const manifest = JSON.parse(raw) as {
       display?: string;
-      icons?: Array<{ src: string }>;
+      orientation?: string;
+      icons?: Array<{ src: string; sizes?: string; type?: string; purpose?: string }>;
       theme_color?: string;
     };
     expect(manifest.display).toBe("standalone");
+    expect(manifest.orientation).toBe("any");
     expect(manifest.theme_color).toBe("#0C6BC5");
     expect(manifest.icons?.some((i) => i.src === "/icon-oye.svg")).toBe(true);
+    expect(
+      manifest.icons?.some((i) => i.src === "/icon-oye-192.png" && i.sizes === "192x192"),
+    ).toBe(true);
+    expect(
+      manifest.icons?.some(
+        (i) => i.src === "/icon-oye-512.png" && i.sizes === "512x512" && i.purpose === "maskable",
+      ),
+    ).toBe(true);
+    expect(fs.existsSync(path.resolve(process.cwd(), "public/icon-oye-180.png"))).toBe(true);
+    expect(fs.existsSync(path.resolve(process.cwd(), "public/icon-oye-192.png"))).toBe(true);
+    expect(fs.existsSync(path.resolve(process.cwd(), "public/icon-oye-512.png"))).toBe(true);
+
+    const rootSource = fs.readFileSync(
+      path.resolve(process.cwd(), "src/routes/__root.tsx"),
+      "utf8",
+    );
+    expect(rootSource).toContain("/manifest.webmanifest");
+    expect(rootSource).toContain("/icon-oye-180.png");
+  });
+
+  it("renders EnterprisePortal with ROI simulator, clinical sandbox, comparison matrix, and Trust Center", () => {
+    renderWithQuery(<EnterprisePortal />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /Acompañamiento clínico diario por voz IA/i,
+    );
+    expect(
+      screen.getByRole("region", { name: /Tabla comparativa de competidores B2B/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Salvaguardas RGPD/i })).toBeInTheDocument();
+
+    const municipalPreset = screen.getByRole("button", { name: /Ayuntamiento \/ Distrito/i });
+    fireEvent.click(municipalPreset);
+    expect(screen.getByLabelText(/Número de mayores en seguimiento/i)).toHaveValue("250");
   });
 });

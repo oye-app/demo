@@ -26,9 +26,12 @@ export function CohortRoiSimulator() {
   const [orgName, setOrgName] = useState<string>("Organización Evaluadora");
   const [copiedProposal, setCopiedProposal] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
@@ -65,9 +68,12 @@ export function CohortRoiSimulator() {
     void navigator.clipboard
       .writeText(md)
       .then(() => {
+        if (!isMountedRef.current) return;
         setCopiedProposal(true);
         if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-        copyTimerRef.current = setTimeout(() => setCopiedProposal(false), 2200);
+        copyTimerRef.current = setTimeout(() => {
+          if (isMountedRef.current) setCopiedProposal(false);
+        }, 2200);
       })
       .catch(() => {});
   }
@@ -91,15 +97,18 @@ export function CohortRoiSimulator() {
     <section
       id="simulador-roi"
       aria-labelledby="roi-heading"
-      className="rounded-3xl border bg-card p-6 shadow-sm space-y-6"
+      className="rounded-3xl border bg-card p-4 sm:p-6 shadow-sm space-y-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1.5 max-w-2xl">
+        <div className="min-w-0 space-y-1.5 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-primary">
-            <Calculator className="size-3.5" />
+            <Calculator className="size-3.5" aria-hidden="true" />
             Simulador Económico & Operativo de Cohorte
           </div>
-          <h2 id="roi-heading" className="text-2xl font-black tracking-tight text-foreground">
+          <h2
+            id="roi-heading"
+            className="text-xl sm:text-2xl font-black tracking-tight text-foreground"
+          >
             Calcula el ahorro mensual, la carga humana liberada y el tramo SIP en vivo
           </h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
@@ -111,7 +120,7 @@ export function CohortRoiSimulator() {
         </div>
 
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
-          <ShieldCheck className="size-3.5" />
+          <ShieldCheck className="size-3.5" aria-hidden="true" />
           Modelo Paramétrico Transparente
         </span>
       </div>
@@ -165,7 +174,7 @@ export function CohortRoiSimulator() {
 
       <div className="grid gap-6 lg:grid-cols-[410px_1fr]">
         {/* Controls Column */}
-        <div className="rounded-2xl border bg-secondary/25 p-4 space-y-4">
+        <div className="min-w-0 rounded-2xl border bg-secondary/25 p-4 space-y-4">
           <div className="flex items-center gap-2 text-xs font-extrabold text-foreground">
             <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" />
             Parámetros de tu organización
@@ -278,7 +287,7 @@ export function CohortRoiSimulator() {
         </div>
 
         {/* Outputs Column */}
-        <div className="flex flex-col justify-between space-y-4">
+        <div className="min-w-0 flex flex-col justify-between space-y-4">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div className="rounded-2xl border bg-background p-4 space-y-1">
               <p className="text-[11px] font-bold text-muted-foreground">Coste Infra OYE / Mayor</p>

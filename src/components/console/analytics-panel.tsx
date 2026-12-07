@@ -38,9 +38,12 @@ export function AnalyticsPanel({
 }) {
   const [copiedDossier, setCopiedDossier] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
@@ -353,10 +356,13 @@ export function AnalyticsPanel({
               void navigator.clipboard
                 .writeText(payerEvidence.markdownDossier)
                 .then(() => {
+                  if (!isMountedRef.current) return;
                   setCopiedDossier(true);
                   toast.success("Dossier ejecutivo B2B copiado");
                   if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-                  copyTimerRef.current = setTimeout(() => setCopiedDossier(false), 2000);
+                  copyTimerRef.current = setTimeout(() => {
+                    if (isMountedRef.current) setCopiedDossier(false);
+                  }, 2000);
                 })
                 .catch(() => toast.error("No se pudo copiar el dossier"));
             }}

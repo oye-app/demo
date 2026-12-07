@@ -123,9 +123,12 @@ export function LivePipelineTester({
   const [midCallResult, setMidCallResult] = useState<MidCallResult | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
@@ -206,11 +209,11 @@ export function LivePipelineTester({
   }
 
   return (
-    <div className="rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-3">
+    <div className="min-w-0 rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <FlaskConical className="w-4 h-4 text-indigo-700" aria-hidden="true" />
+            <FlaskConical className="w-4 h-4 shrink-0 text-indigo-700" aria-hidden="true" />
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-950">
               Sandbox Clínico & Voice Tools ElevenLabs en Vivo
             </h3>
@@ -221,7 +224,7 @@ export function LivePipelineTester({
           </p>
         </div>
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-[10px] font-bold text-indigo-800">
-          <ShieldCheck className="w-3 h-3" /> Solo simulación · Sin escritura DB
+          <ShieldCheck className="w-3 h-3" aria-hidden="true" /> Solo simulación · Sin escritura DB
         </span>
       </div>
 
@@ -279,9 +282,12 @@ export function LivePipelineTester({
             void navigator.clipboard
               .writeText(activeEndpointUrl)
               .then(() => {
+                if (!isMountedRef.current) return;
                 setCopiedUrl(true);
                 if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-                copyTimerRef.current = setTimeout(() => setCopiedUrl(false), 1800);
+                copyTimerRef.current = setTimeout(() => {
+                  if (isMountedRef.current) setCopiedUrl(false);
+                }, 1800);
               })
               .catch(() => {});
           }}
@@ -341,18 +347,18 @@ export function LivePipelineTester({
               ? "Para evitar enumeración pública de teléfonos reales, la prueba en vivo de Caller ID contra la base de mayores (ficha médica, recuerdos y plan de barrio del día) está habilitada dentro de la Consola de Coordinación."
               : "Para proteger contactos de emergencia y evitar consultas anónimas a fichas reales, el simulacro dry_run con lectura de contacto clave se ejecuta dentro de la Consola autenticada."}
           </p>
-          <pre className="overflow-x-auto rounded-lg bg-slate-950 p-2.5 text-[10px] text-slate-100">
+          <pre className="max-w-full overflow-x-auto rounded-lg bg-slate-950 p-2.5 text-[10px] text-slate-100">
             {mode === "inbound"
               ? `POST /functions/v1/inbound-call-context\n{ "caller_id": "+346XXXXXXXX" }\n→ { "matched_senior": true, "latency_ms": <120, "dynamic_variables": { "recurso_barrio_hoy": "..." } }`
               : `POST /functions/v1/mid-call-alert\n{ "person_id": "<uuid>", "category": "caida", "dry_run": true }\n→ { "ok": true, "latency_ms": 210, "agent_containment_script": "Mantén la calma..." }`}
           </pre>
-          <div className="flex items-center justify-between pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <span className="text-[11px] font-semibold text-slate-500">
               El análisis GPT-4o Post-Llamada (pestaña 1) funciona 100% en vivo aquí sin tocar BD.
             </span>
             <a
               href="/consola"
-              className="inline-flex items-center gap-1 rounded-lg bg-indigo-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-800"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-indigo-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-800"
             >
               Probar en Consola ONG →
             </a>

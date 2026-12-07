@@ -118,9 +118,12 @@ const TRUST_CENTER_SAFEGUARDS = [
 export function EnterprisePortal() {
   const [copiedFhir, setCopiedFhir] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
@@ -134,20 +137,23 @@ export function EnterprisePortal() {
         throw new Error("Clipboard unavailable");
       }
       await navigator.clipboard.writeText(formattedFhirJson);
+      if (!isMountedRef.current) return;
       setCopiedFhir(true);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopiedFhir(false), 2000);
+      copyTimerRef.current = setTimeout(() => {
+        if (isMountedRef.current) setCopiedFhir(false);
+      }, 2000);
     } catch {
       toast.error("No se pudo copiar automáticamente");
     }
   }
 
   return (
-    <div className="mx-auto max-w-[1380px] space-y-10 px-4 py-8 md:px-8">
+    <div className="mx-auto max-w-[1380px] space-y-8 overflow-x-hidden px-4 py-6 sm:space-y-10 sm:py-8 md:px-8">
       {/* Executive Hero */}
-      <section className="relative overflow-hidden rounded-3xl border bg-card p-6 shadow-sm md:p-10">
-        <div className="grid gap-8 lg:grid-cols-[1.25fr_420px] lg:items-center">
-          <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-3xl border bg-card p-5 shadow-sm sm:p-8 lg:p-10">
+        <div className="grid gap-6 lg:grid-cols-[1.25fr_420px] lg:items-center lg:gap-8">
+          <div className="min-w-0 space-y-5">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
               <Building2 className="size-3.5" aria-hidden="true" />
               OYE Enterprise · 0 € Hardware · Compatible Fijo Analógico
@@ -185,7 +191,7 @@ export function EnterprisePortal() {
           </div>
 
           {/* Technical Verification Quick Card */}
-          <aside className="rounded-2xl border border-primary/20 bg-secondary/35 p-5 space-y-4">
+          <aside className="min-w-0 rounded-2xl border border-primary/20 bg-secondary/35 p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between">
               <span className="text-xs font-extrabold uppercase tracking-wider text-primary">
                 Ficha Técnica Verificada
@@ -241,13 +247,13 @@ export function EnterprisePortal() {
           return (
             <article
               key={pillar.title}
-              className="rounded-2xl border bg-card p-5 shadow-xs space-y-2.5"
+              className="min-w-0 rounded-2xl border bg-card p-4 sm:p-5 shadow-xs space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="grid size-9 place-items-center rounded-xl bg-primary/10 text-primary">
-                  <Icon className="size-4.5" />
+                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <Icon className="size-4.5" aria-hidden="true" />
                 </span>
-                <span className="rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
+                <span className="truncate rounded-full bg-secondary px-2.5 py-0.5 font-mono text-[10px] font-bold text-foreground">
                   {pillar.badge}
                 </span>
               </div>
@@ -265,15 +271,18 @@ export function EnterprisePortal() {
       <section
         id="sandbox-clinico"
         aria-labelledby="sandbox-heading"
-        className="rounded-3xl border bg-card p-6 shadow-sm space-y-5"
+        className="rounded-3xl border bg-card p-4 sm:p-6 shadow-sm space-y-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1 max-w-2xl">
+          <div className="min-w-0 space-y-1 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-[11px] font-extrabold text-indigo-800">
-              <ShieldAlert className="size-3.5" />
+              <ShieldAlert className="size-3.5" aria-hidden="true" />
               Auditoría Técnica Directa sin Registro
             </span>
-            <h2 id="sandbox-heading" className="text-2xl font-black tracking-tight text-foreground">
+            <h2
+              id="sandbox-heading"
+              className="text-xl sm:text-2xl font-black tracking-tight text-foreground"
+            >
               Prueba el motor clínico GPT-4o en vivo e inspecciona nuestro Bundle HL7 FHIR R4
             </h2>
             <p className="text-xs text-muted-foreground">
@@ -283,7 +292,7 @@ export function EnterprisePortal() {
           </div>
           <Link
             to="/consola"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/8 px-3.5 py-2 text-xs font-extrabold text-primary hover:bg-primary/15"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/8 px-3.5 py-2 text-xs font-extrabold text-primary hover:bg-primary/15"
           >
             Abrir Consola Completa →
           </Link>
@@ -293,11 +302,11 @@ export function EnterprisePortal() {
           <LivePipelineTester publicSafe seniorName="Carmen" />
 
           {/* Structural FHIR + Security Guardrails */}
-          <div className="flex flex-col justify-between rounded-2xl border bg-secondary/20 p-4 space-y-4">
-            <div className="space-y-2.5">
+          <div className="min-w-0 flex flex-col justify-between rounded-2xl border bg-secondary/20 p-4 space-y-4">
+            <div className="min-w-0 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <Code2 className="size-4 text-primary" />
+                  <Code2 className="size-4 shrink-0 text-primary" aria-hidden="true" />
                   <h3 className="text-xs font-extrabold uppercase tracking-wider text-foreground">
                     Bundle HL7 FHIR R4 (Ejemplo Estructural)
                   </h3>
@@ -308,9 +317,9 @@ export function EnterprisePortal() {
                   className="inline-flex min-h-9 items-center gap-1 rounded-lg border bg-card px-3 py-1.5 text-xs font-bold text-foreground hover:bg-secondary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {copiedFhir ? (
-                    <Check className="size-3 text-emerald-600" />
+                    <Check className="size-3 text-emerald-600" aria-hidden="true" />
                   ) : (
-                    <Copy className="size-3" />
+                    <Copy className="size-3" aria-hidden="true" />
                   )}
                   {copiedFhir ? "JSON copiado" : "Copiar JSON"}
                 </button>
@@ -323,7 +332,7 @@ export function EnterprisePortal() {
               <pre
                 tabIndex={0}
                 aria-label="Ejemplo JSON de Bundle HL7 FHIR R4"
-                className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="max-h-72 max-w-full overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {formattedFhirJson}
               </pre>
@@ -331,13 +340,16 @@ export function EnterprisePortal() {
 
             <div className="rounded-xl border bg-card p-3.5 space-y-2">
               <p className="flex items-center gap-1.5 text-xs font-extrabold text-foreground">
-                <Lock className="size-3.5 text-primary" />
+                <Lock className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 Controles CISO / RGPD en Producción
               </p>
               <ul className="space-y-1.5 text-[11px] text-muted-foreground">
                 {SECURITY_CONTROLS.map((ctrl) => (
                   <li key={ctrl} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" />
+                    <CheckCircle2
+                      className="mt-0.5 size-3.5 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
                     <span>{ctrl}</span>
                   </li>
                 ))}
@@ -351,7 +363,7 @@ export function EnterprisePortal() {
       <section
         id="comparativa"
         aria-labelledby="comparativa-heading"
-        className="rounded-3xl border bg-card p-6 shadow-sm space-y-4"
+        className="rounded-3xl border bg-card p-4 sm:p-6 shadow-sm space-y-4"
       >
         <div className="space-y-1 max-w-3xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold text-primary">
@@ -359,7 +371,7 @@ export function EnterprisePortal() {
           </span>
           <h2
             id="comparativa-heading"
-            className="text-2xl font-black tracking-tight text-foreground"
+            className="text-xl sm:text-2xl font-black tracking-tight text-foreground"
           >
             Por qué OYE supera a teleasistencia clásica, wearables, tablets y monitorización pasiva
           </h2>
@@ -370,16 +382,56 @@ export function EnterprisePortal() {
           </p>
         </div>
 
+        {/* Mobile Stacked Cards (replaces horizontal 860px table on phones) */}
+        <div className="grid gap-3 md:hidden">
+          {COMPETITOR_BENCHMARK_MATRIX.map((row) => (
+            <article
+              key={row.criterion}
+              className="rounded-2xl border bg-background p-3.5 space-y-2"
+            >
+              <h3 className="text-xs font-extrabold text-foreground">{row.criterion}</h3>
+              <div className="rounded-xl bg-primary/8 border border-primary/20 px-3 py-2 text-xs font-extrabold text-primary">
+                <span className="block text-[10px] uppercase tracking-wider text-primary/80">
+                  OYE Platform
+                </span>
+                {row.oye}
+              </div>
+              <dl className="grid grid-cols-2 gap-2 pt-1 text-[11px]">
+                <div>
+                  <dt className="font-bold text-foreground">Tucuvi</dt>
+                  <dd className="text-muted-foreground">{row.tucuvi}</dd>
+                </div>
+                <div>
+                  <dt className="font-bold text-foreground">ElliQ</dt>
+                  <dd className="text-muted-foreground">{row.elliq}</dd>
+                </div>
+                <div>
+                  <dt className="font-bold text-foreground">Sensi.ai</dt>
+                  <dd className="text-muted-foreground">{row.sensi}</dd>
+                </div>
+                <div>
+                  <dt className="font-bold text-foreground">Durcal / Telecross</dt>
+                  <dd className="text-muted-foreground">
+                    {row.durcal} · {row.telecross}
+                  </dd>
+                </div>
+              </dl>
+            </article>
+          ))}
+        </div>
+
         <div
           role="region"
           tabIndex={0}
           aria-label="Tabla comparativa de competidores B2B"
-          className="overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="hidden md:block overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <table className="w-full min-w-[860px] border-collapse text-left text-xs">
+          <table className="w-full min-w-[820px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b bg-secondary/45">
-                <th className="p-3.5 font-extrabold text-foreground">Criterio Crítico B2B</th>
+                <th className="sticky left-0 z-10 bg-secondary/95 p-3.5 font-extrabold text-foreground backdrop-blur">
+                  Criterio Crítico B2B
+                </th>
                 <th className="bg-primary/10 p-3.5 font-black text-primary">OYE Platform</th>
                 <th className="p-3.5 font-bold text-muted-foreground">Tucuvi</th>
                 <th className="p-3.5 font-bold text-muted-foreground">ElliQ</th>
@@ -391,7 +443,9 @@ export function EnterprisePortal() {
             <tbody className="divide-y">
               {COMPETITOR_BENCHMARK_MATRIX.map((row) => (
                 <tr key={row.criterion} className="hover:bg-secondary/20">
-                  <td className="p-3.5 font-bold text-foreground">{row.criterion}</td>
+                  <td className="sticky left-0 z-10 bg-card p-3.5 font-bold text-foreground">
+                    {row.criterion}
+                  </td>
                   <td className="bg-primary/6 p-3.5 font-extrabold text-primary">{row.oye}</td>
                   <td className="p-3.5 text-muted-foreground">{row.tucuvi}</td>
                   <td className="p-3.5 text-muted-foreground">{row.elliq}</td>
@@ -409,7 +463,7 @@ export function EnterprisePortal() {
       <section
         id="trust-center"
         aria-labelledby="trust-center-heading"
-        className="rounded-3xl border bg-card p-6 shadow-sm space-y-5"
+        className="rounded-3xl border bg-card p-4 sm:p-6 shadow-sm space-y-5"
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-3xl">
@@ -504,15 +558,18 @@ export function EnterprisePortal() {
       <section
         id="piloto-30d"
         aria-labelledby="piloto-heading"
-        className="rounded-3xl border bg-card p-6 shadow-sm space-y-5"
+        className="rounded-3xl border bg-card p-4 sm:p-6 shadow-sm space-y-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1 text-[11px] font-extrabold text-foreground">
-              <CalendarCheck2 className="size-3.5 text-primary" />
+              <CalendarCheck2 className="size-3.5 text-primary" aria-hidden="true" />
               Despliegue Controlado en 4 Semanas
             </span>
-            <h2 id="piloto-heading" className="text-2xl font-black tracking-tight text-foreground">
+            <h2
+              id="piloto-heading"
+              className="text-xl sm:text-2xl font-black tracking-tight text-foreground"
+            >
               Hoja de ruta estándar para piloto corporativo o municipal de 30 días
             </h2>
           </div>
@@ -522,13 +579,16 @@ export function EnterprisePortal() {
             className="inline-flex items-center gap-2 rounded-2xl bg-foreground px-5 py-3 text-xs font-extrabold text-background hover:opacity-90"
           >
             Evaluar Consola Desktop ahora
-            <ArrowRight className="size-4" />
+            <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {PILOT_BLUEPRINT_PHASES.map((phase) => (
-            <div key={phase.week} className="rounded-2xl border bg-background p-4 space-y-3">
+            <div
+              key={phase.week}
+              className="min-w-0 rounded-2xl border bg-background p-4 space-y-3"
+            >
               <div>
                 <span className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
                   {phase.week}
@@ -538,7 +598,10 @@ export function EnterprisePortal() {
               <ul className="space-y-2 text-xs text-muted-foreground">
                 {phase.deliverables.map((item) => (
                   <li key={item} className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                    <CheckCircle2
+                      className="mt-0.5 size-3.5 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
                     <span>{item}</span>
                   </li>
                 ))}

@@ -8,9 +8,12 @@ export function FhirViewerCard({ census }: { census: ConsoleCensusRow[] }) {
   const [format, setFormat] = useState<"native" | "fhir">("fhir");
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
@@ -28,10 +31,13 @@ export function FhirViewerCard({ census }: { census: ConsoleCensusRow[] }) {
   async function handleCopy() {
     try {
       await navigator.clipboard.writeText(jsonText);
+      if (!isMountedRef.current) return;
       setCopied(true);
       toast.success(format === "fhir" ? "Bundle FHIR R4 copiado" : "Webhook JSON OYE copiado");
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+      copyTimerRef.current = setTimeout(() => {
+        if (isMountedRef.current) setCopied(false);
+      }, 2000);
     } catch {
       toast.error("No se pudo copiar el JSON");
     }

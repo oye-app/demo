@@ -89,20 +89,23 @@ function EmpresasRoute() {
 
       {/* Desktop Sticky Enterprise Header */}
       <header className="sticky top-0 z-30 border-b bg-card/95 px-4 py-3 backdrop-blur md:px-8 print:hidden">
-        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link to="/empresas" className="text-primary">
+        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link to="/empresas" className="shrink-0 text-primary">
               <OyeLogo />
             </Link>
             <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary sm:inline-flex">
-              <Building2 className="size-3.5" aria-hidden="true" />
-              Enterprise · Teleasistencia · Aseguradoras · AAPP
+              <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="xl:hidden">Enterprise</span>
+              <span className="hidden xl:inline">
+                Enterprise · Teleasistencia · Aseguradoras · AAPP
+              </span>
             </span>
           </div>
 
           <nav
             aria-label="Secciones Enterprise"
-            className="hidden items-center gap-5 text-xs font-bold text-muted-foreground lg:flex"
+            className="hidden items-center gap-5 whitespace-nowrap text-xs font-bold text-muted-foreground xl:flex"
           >
             <a href="#simulador-roi" className="hover:text-foreground transition-colors">
               Simulador ROI
@@ -125,17 +128,18 @@ function EmpresasRoute() {
             <DeviceModeBadge compact />
             <Link
               to="/bienvenida"
-              className="inline-flex items-center gap-1.5 rounded-xl border bg-background px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border bg-background px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary"
             >
               <Smartphone className="size-3.5" aria-hidden="true" />
               App Móvil
             </Link>
             <Link
               to="/consola"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-extrabold text-primary-foreground shadow-xs hover:bg-primary/90"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3.5 py-2 text-xs font-extrabold text-primary-foreground shadow-xs hover:bg-primary/90"
             >
               <Sparkles className="size-3.5" aria-hidden="true" />
-              Consola Operativa ONG
+              <span className="sm:hidden">Consola ONG</span>
+              <span className="hidden sm:inline">Consola Operativa ONG</span>
             </Link>
           </div>
         </div>
