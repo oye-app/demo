@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { buildOutboundCallContext } from "@/lib/call-memory";
+import type { Database } from "@/integrations/supabase/types";
 
 const requestSchema = z.object({
   person_id: z.string().trim().uuid(),
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/api/start-call")({
           process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
           "sb_publishable_EOAC2YZxklma9wEymgtgog_1s4PGOGv";
 
-        const sb = createClient(supabaseUrl, publishableKey, {
+        const sb = createClient<Database>(supabaseUrl, publishableKey, {
           global: {
             headers: {
               apikey: publishableKey,
@@ -69,10 +70,14 @@ export const Route = createFileRoute("/api/start-call")({
           return Response.json({ error: "Sin autorización para esta persona" }, { status: 403 });
         }
 
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        // Prefer service-role when configured so non-console callers still get neighborhood resources,
+        // otherwise fall back to the caller's already-verified RLS session client (avoids 500 without service key).
+        const dataClient = process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim()
+          ? (await import("@/integrations/supabase/client.server")).supabaseAdmin
+          : sb;
 
         // Load person details
-        const { data: senior, error: seniorError } = await supabaseAdmin
+        const { data: senior, error: seniorError } = await dataClient
           .from("seniors")
           .select("id, name, phone, age, neighborhood")
           .eq("id", personId)
@@ -83,33 +88,38 @@ export const Route = createFileRoute("/api/start-call")({
         }
 
         // Load relation, recent completed calls, care sheet, and community resources in parallel
-        const [{ data: link }, { data: recentCompleted }, { data: seniorCare }, { data: communityResources }] =
-          await Promise.all([
-            supabaseAdmin
-              .from("person_links")
-              .select("relation")
-              .eq("senior_id", personId)
-              .maybeSingle(),
-            supabaseAdmin
-              .from("call_logs")
-              .select("nivel_alerta, global_pct, motivo, created_at, report")
-              .eq("person_id", personId)
-              .eq("status", "completada")
-              .order("created_at", { ascending: false })
-              .limit(5),
-            supabaseAdmin
-              .from("senior_care")
-              .select("key_contact_name, key_contact_phone, meds, appointments, birthday")
-              .eq("senior_id", personId)
-              .order("updated_at", { ascending: false })
-              .limit(1)
-              .maybeSingle(),
-            supabaseAdmin
-              .from("community_resources")
-              .select("name, category, neighborhood, schedule, active")
-              .eq("active", true)
-              .limit(20),
-          ]);
+        const [
+          { data: link },
+          { data: recentCompleted },
+          { data: seniorCare },
+          { data: communityResources },
+        ] = await Promise.all([
+          dataClient
+            .from("person_links")
+            .select("relation")
+            .eq("senior_id", personId)
+            .limit(1)
+            .maybeSingle(),
+          dataClient
+            .from("call_logs")
+            .select("nivel_alerta, global_pct, motivo, created_at, report")
+            .eq("person_id", personId)
+            .eq("status", "completada")
+            .order("created_at", { ascending: false })
+            .limit(5),
+          dataClient
+            .from("senior_care")
+            .select("key_contact_name, key_contact_phone, meds, appointments, birthday")
+            .eq("senior_id", personId)
+            .order("updated_at", { ascending: false })
+            .limit(1)
+            .maybeSingle(),
+          dataClient
+            .from("community_resources")
+            .select("name, category, neighborhood, schedule, active")
+            .eq("active", true)
+            .limit(20),
+        ]);
 
         const relationship = link?.relation || "Familiar";
         const outboundContext = buildOutboundCallContext({
@@ -147,7 +157,7 @@ export const Route = createFileRoute("/api/start-call")({
         if (!makeUrl) {
           return Response.json(
             { error: "Servicio de telefonía no configurado (MAKE_START_CALL_URL)" },
-            { status: 503 }
+            { status: 503 },
           );
         }
 
@@ -162,7 +172,10 @@ export const Route = createFileRoute("/api/start-call")({
           if (!makeRes.ok) {
             const err = await makeRes.text().catch(() => "");
             console.error("[api/start-call] Make S1 upstream error:", makeRes.status, err);
-            return Response.json({ error: "No se pudo iniciar la llamada en telefonía" }, { status: 502 });
+            return Response.json(
+              { error: "No se pudo iniciar la llamada en telefonía" },
+              { status: 502 },
+            );
           }
 
           const makeData = (await makeRes.json().catch(() => ({}))) as {
@@ -178,7 +191,10 @@ export const Route = createFileRoute("/api/start-call")({
           });
         } catch (err) {
           console.error("[api/start-call] Make S1 connection error:", err);
-          return Response.json({ error: "No se pudo conectar con el servicio de telefonía" }, { status: 500 });
+          return Response.json(
+            { error: "No se pudo conectar con el servicio de telefonía" },
+            { status: 500 },
+          );
         }
       },
     },

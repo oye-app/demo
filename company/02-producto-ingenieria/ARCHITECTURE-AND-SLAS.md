@@ -1,7 +1,7 @@
 # 02 · Producto e Ingeniería (CTO Runbook & SLAs)
 
 > **Responsable:** `oye-cto-architect`  
-> **Stack productivo verificado:** TanStack Start + React 19 + TypeScript estricto + Tailwind CSS v4 + Vercel SSR/Nitro (`https://demo-pi-rose-73.vercel.app`) + Supabase PostgreSQL / Auth / Realtime / Edge Functions (Deno).
+> **Stack productivo verificado:** TanStack Start + React 19 + TypeScript estricto + Tailwind CSS v4 + Vercel SSR/Nitro (`https://demo-pi-rose-73.vercel.app`, región de funciones `dub1` Irlanda UE) + Supabase PostgreSQL / Auth / Realtime / Edge Functions (Deno, `eu-west-1` Irlanda UE).
 
 ---
 
@@ -21,9 +21,9 @@
 |---|---|---|---|
 | `analyze-call` | v18 | POST transcripción + turnos | GPT-4o, `citas_textuales` verificadas, `recuerdo_biografico_nuevo`, guardia negaciones; valida `x-elevenlabs-signature` / `elevenlabs-signature` / `x-webhook-secret` o JWT (`can_care` / `is_console_operator`), con modo stateless acotado en `test-only-*` (`skip_db_write`) |
 | `inbound-call-context` | v4 | POST `caller_id` / teléfono | Valida firma webhook ElevenLabs / `x-webhook-secret` o JWT operador; resuelve mayor en vivo + últimas 5 llamadas + recurso social del día (`Europe/Madrid`) |
-| `mid-call-alert` | v3 | Server Tool en llamada | `< 300 ms`; valida firma webhook ElevenLabs / `x-webhook-secret` o JWT operador; registra alerta `ROJO` + `urgencia_en_curso` + contacto clave (`dry_run` soportado) |
+| `mid-call-alert` | v5 | Server Tool en llamada | `< 300 ms`; valida firma webhook ElevenLabs / `x-webhook-secret` o JWT operador; registra alerta `ROJO` + `urgencia_en_curso` + contacto clave (`dry_run` soportado) |
 | `sla-watchdog` | v3 | Cron / Consola operador | Requiere `is_console_operator` (aislado por `org_id`/demo) o `x-cron-secret`; recupera llamadas >15 min y bloquea reintentos en `22:00–07:59 Madrid` |
-| `start-call` | v1 | POST `person_id` (JWT) | Exige Bearer JWT + `can_care(_sid, _uid)`; dispara llamada vía `MAKE_START_CALL_URL` con contexto de seguimiento |
+| `start-call` | v1 | POST `person_id` (JWT) | Exige Bearer JWT + `can_care(_sid, _uid)`; dispara llamada vía `MAKE_START_CALL_URL` con contexto de seguimiento (y `/api/start-call` opera bajo RLS sin requerir `SUPABASE_SERVICE_ROLE_KEY` en Vercel) |
 
 - **Migraciones de endurecimiento y multi-tenancy verificadas en `supabase/migrations/`:**
   - `20261205_rls_rgpd_call_logs_hardening.sql`: cierre `anon` en `call_logs`, columnas de consentimiento RGPD Art. 9, RPCs `export_senior_rgpd_data` / `erase_senior_rgpd_data`, `REVOKE EXECUTE` a `PUBLIC, anon` y optimización `(SELECT auth.uid())`.
