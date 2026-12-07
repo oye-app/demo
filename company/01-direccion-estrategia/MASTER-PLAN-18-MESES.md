@@ -25,7 +25,8 @@
   - `[HECHO]` Aislamiento multi-tenant estricto por `org_id` (`20261205_console_multitenant_rpcs.sql`) y gate explícito de entorno demo pública (`VITE_ENABLE_PUBLIC_DEMO` + `OYE_DEMO_PASSWORD`).
   - `[HECHO]` Firma HMAC / secreto verificada en Edge Functions (`analyze-call v18`, `inbound-call-context v4`, `mid-call-alert v3`, `sla-watchdog v3`, `start-call v1`), blindaje SSRF IPv6 + DNS Pinning (`webhook-test.ts`) y tabla de auditoría `webhook_deliveries` (`20261205_webhook_deliveries_audit_trail.sql`).
   - `[HECHO]` Publicadas rutas legales RGPD Art. 9 (`/privacidad`, `/terminos`), columnas de consentimiento explícito y RPCs de portabilidad/supresión (`export_senior_rgpd_data`, `erase_senior_rgpd_data`).
-  - `[PENDIENTE]` Activar `Auth Leaked Password Protection` (HaveIBeenPwned) en Supabase Auth y mover la extensión `pg_net` fuera del esquema `public` en la instancia remota.
+  - `[HECHO]` Movida la extensión `pg_net` fuera de `public` al esquema `extensions` (`0014_extension_in_public` resuelto en vivo) y consolidadas las 7 políticas RLS múltiples (`0006_multiple_permissive_policies` → `0` warnings).
+  - `[BLOQUEADO PLAN FREE]` Activar `Auth Leaked Password Protection` (HaveIBeenPwned) en Supabase Auth requiere plan Pro de Supabase.
 - **Gate obligatorio de telefonía:**
   - `[HECHO]` Edge Functions operativas en el repositorio (`analyze-call v18`, `inbound-call-context v4`, `mid-call-alert v3`, `sla-watchdog v3`, `start-call v1`) con verificación criptográfica y bloqueo nocturno `22:00–07:59` (`Europe/Madrid`).
   - `[PENDIENTE]` Configurar región **Twilio EEA**, priorizar números fijos frente a móviles internacionales y enlazar en producción Make/ElevenLabs los webhooks firmados + cron externo de `sla-watchdog` (`x-cron-secret`).
