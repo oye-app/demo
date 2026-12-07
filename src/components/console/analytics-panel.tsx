@@ -1,7 +1,19 @@
 import { useState } from "react";
-import { Activity, AlertTriangle, Check, Clock, Copy, Download, FileCheck2, MapPin, Pill, Printer, ShieldCheck, TrendingUp } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  Check,
+  Clock,
+  Copy,
+  Download,
+  FileCheck2,
+  MapPin,
+  Pill,
+  Printer,
+  ShieldCheck,
+  TrendingUp,
+} from "lucide-react";
 import { toast } from "sonner";
-import { B2BModeSelector } from "@/components/b2b-meeting-panel";
 import {
   buildConsoleCsvExport,
   computeB2BPayerEvidenceReport,
@@ -48,28 +60,30 @@ export function AnalyticsPanel({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-black text-foreground">Impacto Clínico, Cobertura Territorial & ROI B2B</h2>
+          <h2 className="text-xl font-black text-foreground">
+            Impacto Clínico, Cobertura Territorial & ROI B2B
+          </h2>
           <p className="text-xs text-muted-foreground">
-            Métricas en tiempo real calculadas sobre llamadas reales (`call_logs`), escalas UCLA-3 / Yesavage GDS-5 y despacho vecinal (30 días).
+            Métricas en tiempo real calculadas sobre llamadas reales analizadas, escalas UCLA-3 /
+            Yesavage GDS-5 y despacho vecinal (30 días).
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3 print:hidden">
-          <B2BModeSelector />
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold hover:bg-secondary"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-background px-3.5 py-2 text-xs font-bold hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Printer className="size-4 text-muted-foreground" />
+            <Printer className="size-4 text-muted-foreground" aria-hidden="true" />
             Imprimir Memoria Ejecutiva A4
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
             disabled={census.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Download className="size-4" />
+            <Download className="size-4" aria-hidden="true" />
             Exportar Informe Clínico (CSV)
           </button>
         </div>
@@ -87,7 +101,8 @@ export function AnalyticsPanel({
               : "—"}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {summary?.green_calls_30d ?? 0} de {summary?.calls_30d ?? 0} llamadas en VERDE · ~{economics.savedHumanHours} h de centralita ahorradas
+            {summary?.green_calls_30d ?? 0} de {summary?.calls_30d ?? 0} llamadas en VERDE · ~
+            {economics.savedHumanHours} h de centralita ahorradas
           </p>
         </div>
 
@@ -101,7 +116,8 @@ export function AnalyticsPanel({
               : "—"}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            UCLA-3 medio: {summary?.avg_ucla_30d ?? "—"}/9 · Yesavage GDS-5: {summary?.avg_yesavage_30d ?? "—"}/5
+            UCLA-3 medio: {summary?.avg_ucla_30d ?? "—"}/9 · Yesavage GDS-5:{" "}
+            {summary?.avg_yesavage_30d ?? "—"}/5
           </p>
         </div>
 
@@ -113,7 +129,8 @@ export function AnalyticsPanel({
             {medRatePct !== null ? `${medRatePct}%` : "—"}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            {summary?.med_confirmed_30d ?? 0} confirmadas de {summary?.med_evaluated_30d ?? 0} evaluaciones de medicación
+            {summary?.med_confirmed_30d ?? 0} confirmadas de {summary?.med_evaluated_30d ?? 0}{" "}
+            evaluaciones de medicación
           </p>
         </div>
 
@@ -127,7 +144,8 @@ export function AnalyticsPanel({
               : "—"}
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Tiempo medio asignación · {summary?.silent_deterioration_count ?? 0} alertas de deterioro silencioso
+            Tiempo medio asignación · {summary?.silent_deterioration_count ?? 0} alertas de
+            deterioro silencioso
           </p>
         </div>
       </div>
@@ -142,7 +160,8 @@ export function AnalyticsPanel({
                 Radar de Cobertura Territorial por Barrio
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                Detecta barrios descubiertos antes de aceptar altas nuevas o cerrar convenios municipales.
+                Detecta barrios descubiertos antes de aceptar altas nuevas o cerrar convenios
+                municipales.
               </p>
             </div>
           </div>
@@ -150,7 +169,12 @@ export function AnalyticsPanel({
           {coverage.length === 0 ? (
             <p className="py-4 text-xs text-muted-foreground">Sin datos territoriales todavía.</p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border">
+            <div
+              role="region"
+              tabIndex={0}
+              aria-label="Tabla de cobertura territorial por barrio"
+              className="overflow-x-auto rounded-xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               <table className="w-full text-left text-xs">
                 <thead className="bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
                   <tr>
@@ -170,11 +194,11 @@ export function AnalyticsPanel({
                       <td className="px-3 py-2">{c.volunteersAvailable}</td>
                       <td className="px-3 py-2">
                         {c.coverageGap ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-bold text-destructive">
-                            <AlertTriangle className="size-3" /> {c.ratioLabel}
+                          <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-bold text-destructive">
+                            <AlertTriangle className="size-3" aria-hidden="true" /> {c.ratioLabel}
                           </span>
                         ) : (
-                          <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-bold text-success">
+                          <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
                             Cubierto · {c.ratioLabel}
                           </span>
                         )}
@@ -190,35 +214,55 @@ export function AnalyticsPanel({
         <section className="rounded-2xl border bg-card p-5 shadow-sm space-y-3">
           <div>
             <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-              <TrendingUp className="size-4 text-primary" />
-              Proyección Economía Unitaria ({economics.seniors} {economics.seniors === 1 ? "mayor activo" : "mayores activos"})
+              <TrendingUp className="size-4 text-primary" aria-hidden="true" />
+              Proyección Economía Unitaria ({economics.seniors}{" "}
+              {economics.seniors === 1 ? "mayor activo" : "mayores activos"})
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Comparativa mensual de ingresos B2B (ref. 0,46 €/día = 13,80 €/mes) frente a escenarios de arquitectura telefónica del benchmark.
+              Comparativa mensual de ingresos B2B (ref. 0,46 €/día = 13,80 €/mes) frente a
+              escenarios de arquitectura telefónica del benchmark.
             </p>
           </div>
 
           <div className="space-y-2 text-xs">
-            <div className="flex items-center justify-between rounded-xl border bg-primary/5 px-3 py-2">
-              <span className="font-bold text-primary">Ingreso bruto piloto B2B (13,80 €/mes × {economics.seniors})</span>
-              <span className="text-sm font-black text-primary">{economics.monthlyB2bRevEur.toFixed(2)} €/mes</span>
+            <div className="flex items-center justify-between gap-2 rounded-xl border bg-primary/5 px-3 py-2">
+              <span className="font-bold text-primary">
+                Ingreso bruto piloto B2B (13,80 €/mes × {economics.seniors})
+              </span>
+              <span className="text-sm font-black tabular-nums text-primary">
+                {economics.monthlyB2bRevEur.toFixed(2)} €/mes
+              </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border px-3 py-2">
-              <span className="text-muted-foreground">Modo actual sin EEA (Twilio intl + ElevenLabs, ~18,75 €)</span>
-              <span className="font-bold text-destructive">{economics.unoptimizedCostMidEur.toFixed(2)} €/mes</span>
+            <div className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
+              <span className="text-muted-foreground">
+                Modo actual sin EEA (Twilio intl + ElevenLabs, ~18,75 €)
+              </span>
+              <span className="font-bold tabular-nums text-destructive">
+                {economics.unoptimizedCostMidEur.toFixed(2)} €/mes
+              </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border px-3 py-2">
-              <span className="text-muted-foreground">Fase Piloto optimizada (EEA / Fijo + duración 90s, ~8,50 €)</span>
-              <span className="font-bold text-foreground">{economics.optimizedMonthlyCostMidEur.toFixed(2)} €/mes</span>
+            <div className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2">
+              <span className="text-muted-foreground">
+                Fase Piloto optimizada (EEA / Fijo + duración 90s, ~8,50 €)
+              </span>
+              <span className="font-bold tabular-nums text-foreground">
+                {economics.optimizedMonthlyCostMidEur.toFixed(2)} €/mes
+              </span>
             </div>
-            <div className="flex items-center justify-between rounded-xl border border-success/30 bg-success/10 px-3 py-2">
-              <span className="font-semibold text-success">Escala SIP directa + motor voz propio (~4,55 €/mes)</span>
-              <span className="font-black text-success">{economics.scaleMonthlyCostMidEur.toFixed(2)} €/mes</span>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2">
+              <span className="font-semibold text-emerald-900">
+                Escala SIP directa + motor voz propio (~4,55 €/mes)
+              </span>
+              <span className="font-black tabular-nums text-emerald-800">
+                {economics.scaleMonthlyCostMidEur.toFixed(2)} €/mes
+              </span>
             </div>
           </div>
 
           <p className="text-[11px] text-muted-foreground">
-            Nota operativa: al activar llamada adaptativa de ~90 s cuando un mayor acumula 3+ días consecutivos en VERDE (`call_mode_hint`), el consumo de minutos baja automáticamente sin reducir la sensación de cercanía. Las cifras económicas son modelos de referencia del benchmark.
+            Nota operativa: al activar el modo de llamada breve adaptativa (~90 s) cuando un mayor
+            acumula 3 o más días seguidos en VERDE, el consumo de minutos baja automáticamente sin
+            reducir la cercanía.
           </p>
         </section>
       </div>
@@ -228,45 +272,56 @@ export function AnalyticsPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-              <FileCheck2 className="size-4 text-primary" />
+              <FileCheck2 className="size-4 text-primary" aria-hidden="true" />
               Auditoría de Veracidad Clínica & Control de Calidad Humano (QA)
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Trazabilidad real de motores de análisis (`GPT-4o + Citas Verificadas` vs `Reglas Deterministas`), exclusión de simulaciones y tasa de precisión validada en `/consola`.
+              Trazabilidad real de motores de análisis (GPT-4o con Citas Verificadas vs Reglas
+              Deterministas), exclusión de simulaciones y precisión validada.
             </p>
           </div>
           {qaMetrics && qaMetrics.llm_calls_count === 0 && qaMetrics.total_live_calls > 0 && (
-            <span className="rounded-full bg-warning/20 px-3 py-1 text-[11px] font-bold text-foreground">
-              `OPENAI_API_KEY` no activa aún en Supabase Secrets (usando motor determinista)
+            <span className="rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-950">
+              Motor determinista activo (IA externa desactivada en este entorno)
             </span>
           )}
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
           <div className="rounded-xl border bg-background/70 p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Llamadas Reales vs Simuladas</span>
-            <span className="text-lg font-black">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              Llamadas Reales vs Simuladas
+            </span>
+            <span className="text-lg font-black tabular-nums">
               {qaMetrics?.total_live_calls ?? 0} reales · {qaMetrics?.simulated_count ?? 0} sim
             </span>
           </div>
           <div className="rounded-xl border bg-background/70 p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Motor GPT-4o Verificado</span>
-            <span className="text-lg font-black text-primary">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              Motor GPT-4o Verificado
+            </span>
+            <span className="text-lg font-black tabular-nums text-primary">
               {qaMetrics?.llm_calls_count ?? 0} LLM · {qaMetrics?.deterministic_count ?? 0} reglas
             </span>
           </div>
           <div className="rounded-xl border bg-background/70 p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Tasa Precisión QA Humana</span>
-            <span className="text-lg font-black text-success">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              Tasa Precisión QA Humana
+            </span>
+            <span className="text-lg font-black tabular-nums text-emerald-800">
               {qaMetrics?.precision_pct !== null && qaMetrics?.precision_pct !== undefined
                 ? `${qaMetrics.precision_pct}%`
                 : "Sin auditar aún"}
             </span>
           </div>
-            <div className="rounded-xl border bg-background/70 p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Incidencias QA Reportadas</span>
-            <span className="text-lg font-black">
-              {qaMetrics ? `${qaMetrics.false_positive_count} FP · ${qaMetrics.false_negative_count} FN` : "0 FP · 0 FN"}
+          <div className="rounded-xl border bg-background/70 p-3">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              Incidencias QA Reportadas
+            </span>
+            <span className="text-lg font-black tabular-nums">
+              {qaMetrics
+                ? `${qaMetrics.false_positive_count} FP · ${qaMetrics.false_negative_count} FN`
+                : "0 FP · 0 FN"}
             </span>
           </div>
         </div>
@@ -277,11 +332,12 @@ export function AnalyticsPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-              <ShieldCheck className="size-4 text-primary" />
+              <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
               Dossier Actuario & Evidencia Clínica B2B (Aseguradoras / Municipios)
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Argumentario cuantitativo con métricas vivas para licitaciones públicas y pilotos con Sanitas, Mapfre, Tunstall o Atenzia.
+              Argumentario cuantitativo con métricas vivas para licitaciones públicas y pilotos con
+              entidades aseguradoras y teleasistencia.
             </p>
           </div>
           <button
@@ -296,28 +352,46 @@ export function AnalyticsPanel({
                 })
                 .catch(() => toast.error("No se pudo copiar el dossier"));
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 print:hidden"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden"
           >
-            {copiedDossier ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            {copiedDossier ? (
+              <Check className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="size-3.5" aria-hidden="true" />
+            )}
             {copiedDossier ? "Dossier copiado" : "Copiar Dossier B2B (.md)"}
           </button>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
           <div className="rounded-xl border bg-card p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Filtrado Autónomo Verde</span>
-            <span className="text-lg font-black text-foreground tabular-nums">{payerEvidence.greenFilteredRatePct}%</span>
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              Filtrado Autónomo Verde
+            </span>
+            <span className="text-lg font-black text-foreground tabular-nums">
+              {payerEvidence.greenFilteredRatePct}%
+            </span>
           </div>
           <div className="rounded-xl border bg-card p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">vs. Teleasistencia (24,90 €)</span>
-            <span className="text-lg font-black text-success tabular-nums">-{payerEvidence.savingVsClassicTelecarePct}% coste</span>
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              vs. Teleasistencia (24,90 €)
+            </span>
+            <span className="text-lg font-black text-emerald-800 tabular-nums">
+              -{payerEvidence.savingVsClassicTelecarePct}% coste
+            </span>
           </div>
           <div className="rounded-xl border bg-card p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">vs. Sensores Casa (92 €)</span>
-            <span className="text-lg font-black text-success tabular-nums">-{payerEvidence.savingVsAmbientSensorsPct}% coste</span>
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              vs. Sensores Casa (92 €)
+            </span>
+            <span className="text-lg font-black text-emerald-800 tabular-nums">
+              -{payerEvidence.savingVsAmbientSensorsPct}% coste
+            </span>
           </div>
           <div className="rounded-xl border bg-card p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Ahorro Cohorte Activa</span>
+            <span className="block text-[11px] font-semibold text-muted-foreground">
+              Ahorro Cohorte Activa
+            </span>
             <span className="text-lg font-black text-primary tabular-nums">
               {payerEvidence.projectedCohortMonthlySavingVsTelecareEur} €/mes
             </span>

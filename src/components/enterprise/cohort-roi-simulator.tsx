@@ -1,5 +1,13 @@
 import { useMemo, useState } from "react";
-import { Calculator, Check, Copy, Download, ShieldCheck, SlidersHorizontal, Users } from "lucide-react";
+import {
+  Calculator,
+  Check,
+  Copy,
+  Download,
+  ShieldCheck,
+  SlidersHorizontal,
+  Users,
+} from "lucide-react";
 import {
   BASELINE_BENCHMARKS,
   ENTERPRISE_PRESETS,
@@ -29,7 +37,7 @@ export function CohortRoiSimulator() {
         greenFilterRatePct,
         baselineKey,
       }),
-    [seniors, eeaSharePct, greenFilterRatePct, baselineKey]
+    [seniors, eeaSharePct, greenFilterRatePct, baselineKey],
   );
 
   function applyPreset(preset: EnterprisePreset) {
@@ -41,15 +49,27 @@ export function CohortRoiSimulator() {
   }
 
   function handleCopyProposal() {
-    const md = buildEnterpriseProposalMarkdown(sim, activePreset.label, orgName.trim() || "Entidad");
-    void navigator.clipboard.writeText(md).then(() => {
-      setCopiedProposal(true);
-      setTimeout(() => setCopiedProposal(false), 2200);
-    });
+    const md = buildEnterpriseProposalMarkdown(
+      sim,
+      activePreset.label,
+      orgName.trim() || "Entidad",
+    );
+    if (!navigator.clipboard?.writeText) return;
+    void navigator.clipboard
+      .writeText(md)
+      .then(() => {
+        setCopiedProposal(true);
+        setTimeout(() => setCopiedProposal(false), 2200);
+      })
+      .catch(() => {});
   }
 
   function handleDownloadProposal() {
-    const md = buildEnterpriseProposalMarkdown(sim, activePreset.label, orgName.trim() || "Entidad");
+    const md = buildEnterpriseProposalMarkdown(
+      sim,
+      activePreset.label,
+      orgName.trim() || "Entidad",
+    );
     const blob = new Blob([md], { type: "text/markdown;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -75,8 +95,10 @@ export function CohortRoiSimulator() {
             Calcula el ahorro mensual, la carga humana liberada y el tramo SIP en vivo
           </h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Modelado paramétrico construido sobre los costes unitarios reales de OYE (Opt B estándar y Opt C escala ≥ 2.500 mayores).
-            Las cifras de este bloque son una proyección parametrizable para presupuesto de piloto, separada de los datos de pacientes en Consola.
+            Modelado paramétrico construido sobre los costes unitarios reales de OYE (Opt B estándar
+            y Opt C escala ≥ 2.500 mayores). Las cifras de este bloque son una proyección
+            parametrizable para presupuesto de piloto, separada de los datos de pacientes en
+            Consola.
           </p>
         </div>
 
@@ -108,81 +130,108 @@ export function CohortRoiSimulator() {
                 <Users className="size-3.5 text-muted-foreground" />
               </div>
               <p className="mt-1 text-xs font-extrabold text-foreground">{preset.label}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2">{preset.summary}</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2">
+                {preset.summary}
+              </p>
             </button>
           );
         })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2.5 rounded-2xl border border-primary/20 bg-primary/5 p-3 lg:hidden">
+        <div>
+          <span className="block text-[11px] font-bold text-muted-foreground">
+            Coste OYE / Mayor
+          </span>
+          <span className="text-lg font-black tabular-nums text-primary">
+            {sim.costPerSeniorEur.toFixed(2)} €/mes
+          </span>
+        </div>
+        <div>
+          <span className="block text-[11px] font-bold text-emerald-900">Ahorro Neto Estimado</span>
+          <span className="text-lg font-black tabular-nums text-emerald-800">
+            -{sim.savingsPct}%
+          </span>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[410px_1fr]">
         {/* Controls Column */}
         <div className="rounded-2xl border bg-secondary/25 p-4 space-y-4">
           <div className="flex items-center gap-2 text-xs font-extrabold text-foreground">
-            <SlidersHorizontal className="size-4 text-primary" />
+            <SlidersHorizontal className="size-4 text-primary" aria-hidden="true" />
             Parámetros de tu organización
           </div>
 
-          <label className="block space-y-1.5 text-xs">
+          <label className="block space-y-1 text-xs">
             <div className="flex items-center justify-between font-bold">
               <span>Mayores en seguimiento diario</span>
               <span className="font-black text-primary tabular-nums">
                 {sim.seniors.toLocaleString("es-ES")} personas
               </span>
             </div>
-            <input
-              type="range"
-              aria-label="Número de mayores en seguimiento"
-              min={100}
-              max={50000}
-              step={100}
-              value={seniors}
-              onChange={(e) => setSeniors(Number(e.target.value))}
-              className="w-full accent-primary cursor-pointer"
-            />
-            <div className="flex justify-between text-[10px] text-muted-foreground">
+            <div className="flex h-10 items-center">
+              <input
+                type="range"
+                aria-label="Número de mayores en seguimiento"
+                min={100}
+                max={50000}
+                step={100}
+                value={seniors}
+                onChange={(e) => setSeniors(Number(e.target.value))}
+                className="w-full accent-primary cursor-pointer"
+              />
+            </div>
+            <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
               <span>100</span>
               <span>2.500 (salto SIP Opt C)</span>
               <span>50.000</span>
             </div>
           </label>
 
-          <label className="block space-y-1.5 text-xs">
+          <label className="block space-y-1 text-xs">
             <div className="flex items-center justify-between font-bold">
               <span>Líneas en España / EEE</span>
               <span className="font-black tabular-nums">{sim.eeaSharePct}%</span>
             </div>
-            <input
-              type="range"
-              aria-label="Porcentaje de líneas España y Espacio Económico Europeo"
-              min={40}
-              max={100}
-              step={2}
-              value={eeaSharePct}
-              onChange={(e) => setEeaSharePct(Number(e.target.value))}
-              className="w-full accent-primary cursor-pointer"
-            />
+            <div className="flex h-10 items-center">
+              <input
+                type="range"
+                aria-label="Porcentaje de líneas España y Espacio Económico Europeo"
+                min={40}
+                max={100}
+                step={2}
+                value={eeaSharePct}
+                onChange={(e) => setEeaSharePct(Number(e.target.value))}
+                className="w-full accent-primary cursor-pointer"
+              />
+            </div>
           </label>
 
-          <label className="block space-y-1.5 text-xs">
+          <label className="block space-y-1 text-xs">
             <div className="flex items-center justify-between font-bold">
               <span>Filtro Verde IA automatizado</span>
-              <span className="font-black text-emerald-800 tabular-nums">{sim.greenFilterRatePct}%</span>
+              <span className="font-black text-emerald-800 tabular-nums">
+                {sim.greenFilterRatePct}%
+              </span>
             </div>
-            <input
-              type="range"
-              aria-label="Porcentaje de llamadas resueltas automáticamente en verde"
-              min={70}
-              max={92}
-              step={1}
-              value={greenFilterRatePct}
-              onChange={(e) => setGreenFilterRatePct(Number(e.target.value))}
-              className="w-full accent-primary cursor-pointer"
-            />
+            <div className="flex h-10 items-center">
+              <input
+                type="range"
+                aria-label="Porcentaje de llamadas resueltas automáticamente en verde"
+                min={70}
+                max={92}
+                step={1}
+                value={greenFilterRatePct}
+                onChange={(e) => setGreenFilterRatePct(Number(e.target.value))}
+                className="w-full accent-primary cursor-pointer"
+              />
+            </div>
           </label>
 
           <div className="space-y-1.5 text-xs">
             <span className="block font-bold">Comparar ahorro frente a:</span>
-            <div className="grid gap-1.5">
+            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
               {(Object.keys(BASELINE_BENCHMARKS) as BaselineBenchmarkKey[]).map((key) => {
                 const b = BASELINE_BENCHMARKS[key];
                 const selected = baselineKey === key;
@@ -190,9 +239,12 @@ export function CohortRoiSimulator() {
                   <button
                     key={key}
                     type="button"
+                    aria-pressed={selected}
                     onClick={() => setBaselineKey(key)}
-                    className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer ${
-                      selected ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-secondary"
+                    className={`flex min-h-10 items-center justify-between rounded-xl border px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      selected
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "bg-card hover:bg-secondary"
                     }`}
                   >
                     <span>{b.label}</span>
@@ -204,13 +256,15 @@ export function CohortRoiSimulator() {
           </div>
 
           <label className="block space-y-1 text-xs">
-            <span className="font-bold text-muted-foreground">Nombre entidad para dossier descargable</span>
+            <span className="font-bold text-muted-foreground">
+              Nombre entidad para dossier descargable
+            </span>
             <input
               type="text"
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
               placeholder="Ej. Ayuntamiento de Chamberí / Sanitas"
-              className="h-9 w-full rounded-xl border bg-background px-3 text-xs"
+              className="h-10 w-full rounded-xl border bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
         </div>
@@ -247,7 +301,9 @@ export function CohortRoiSimulator() {
             </div>
 
             <div className="rounded-2xl border bg-background p-4 space-y-1">
-              <p className="text-[11px] font-bold text-muted-foreground">Capacidad Humana Liberada</p>
+              <p className="text-[11px] font-bold text-muted-foreground">
+                Capacidad Humana Liberada
+              </p>
               <p className="text-2xl font-black text-foreground tabular-nums">
                 {sim.monthlyHumanHoursSaved.toLocaleString("es-ES")} h
               </p>
@@ -260,10 +316,12 @@ export function CohortRoiSimulator() {
           <div className="rounded-2xl border bg-background p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-extrabold text-foreground">
-                Distribución diaria del Triaje IA ({sim.dailyCallsTotal.toLocaleString("es-ES")} llamadas/día)
+                Distribución diaria del Triaje IA ({sim.dailyCallsTotal.toLocaleString("es-ES")}{" "}
+                llamadas/día)
               </span>
               <span className="text-[11px] text-muted-foreground">
-                Valor tiempo clínico redirigido: ~{sim.monthlyHumanValueSavedEur.toLocaleString("es-ES")} €/mes
+                Valor tiempo clínico redirigido: ~
+                {sim.monthlyHumanValueSavedEur.toLocaleString("es-ES")} €/mes
               </span>
             </div>
 
@@ -282,15 +340,18 @@ export function CohortRoiSimulator() {
 
             <div className="grid gap-2 sm:grid-cols-2 text-xs">
               <div className="rounded-xl bg-success/10 px-3 py-2 text-emerald-800 font-bold">
-                {sim.dailyAutoResolvedGreen.toLocaleString("es-ES")} llamadas/día cerradas en VERDE por IA
+                {sim.dailyAutoResolvedGreen.toLocaleString("es-ES")} llamadas/día cerradas en VERDE
+                por IA
                 <span className="block text-[10px] font-normal text-foreground/75">
                   Resumen automático a familia + serie UCLA-3/GDS-5 guardada sin tocar carga humana.
                 </span>
               </div>
               <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-amber-800 font-bold">
-                {sim.dailyHumanPriorityCases.toLocaleString("es-ES")} alertas/día escaladas a Torre de Control SLA
+                {sim.dailyHumanPriorityCases.toLocaleString("es-ES")} alertas/día escaladas a Torre
+                de Control SLA
                 <span className="block text-[10px] font-normal text-foreground/75">
-                  Priorizadas con reloj 30/60m, radar de riesgo, despacho vecinal y recurso de barrio.
+                  Priorizadas con reloj 30/60m, radar de riesgo, despacho vecinal y recurso de
+                  barrio.
                 </span>
               </div>
             </div>
@@ -298,7 +359,8 @@ export function CohortRoiSimulator() {
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3">
             <p className="text-xs text-muted-foreground">
-              Exporta esta estimación lista para dirección financiera, comité médico o licitación pública.
+              Exporta esta estimación lista para dirección financiera, comité médico o licitación
+              pública.
             </p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -306,7 +368,11 @@ export function CohortRoiSimulator() {
                 onClick={handleCopyProposal}
                 className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3.5 py-2 text-xs font-bold text-foreground hover:bg-secondary cursor-pointer"
               >
-                {copiedProposal ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+                {copiedProposal ? (
+                  <Check className="size-3.5 text-emerald-600" />
+                ) : (
+                  <Copy className="size-3.5" />
+                )}
                 {copiedProposal ? "Propuesta copiada" : "Copiar propuesta (.md)"}
               </button>
               <button

@@ -1,44 +1,57 @@
 import { useMemo, useState, type ChangeEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, FileSpreadsheet, Upload, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, FileSpreadsheet, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { parseSeniorCsv, SAMPLE_BARRIO_CSV } from "@/lib/console";
 
-export function BatchImportModal({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
+const MAX_IMPORT_ROWS = 500;
+const MAX_CSV_BYTES = 2 * 1024 * 1024;
+
+export function BatchImportModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
   const [raw, setRaw] = useState("");
   const [busy, setBusy] = useState(false);
   const [rgpdConsentConfirmed, setRgpdConsentConfirmed] = useState(false);
 
-  const parsed = useMemo(() => (raw.trim() ? parseSeniorCsv(raw) : { rows: [], warnings: [] }), [raw]);
+  const parsed = useMemo(
+    () => (raw.trim() ? parseSeniorCsv(raw) : { rows: [], warnings: [] }),
+    [raw],
+  );
+  const rowsToImport = parsed.rows.slice(0, MAX_IMPORT_ROWS);
 
-  if (!open) return null;
+  function handleClose() {
+    if (busy) return;
+    setRgpdConsentConfirmed(false);
+    onClose();
+  }
 
   async function handleFile(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > MAX_CSV_BYTES) {
+      toast.error("El archivo CSV supera el límite de 2 MB.");
+      e.target.value = "";
+      return;
+    }
     const text = await file.text();
     setRaw(text);
   }
 
   async function handleImport() {
-    if (parsed.rows.length === 0 || !rgpdConsentConfirmed) return;
+    if (busy || rowsToImport.length === 0 || !rgpdConsentConfirmed) return;
     setBusy(true);
     try {
       const { data, error } = await supabase.rpc("console_batch_upsert_seniors", {
-        _rows: parsed.rows as never,
+        _rows: rowsToImport as never,
       });
-      if (error) throw error;
       const summary = data?.[0];
+      if (error || !summary) {
+        throw error ?? new Error("Importación rechazada o sin organización autorizada.");
+      }
       toast.success(
-        `Importación completada: ${summary?.inserted_count ?? parsed.rows.length} altas · ${summary?.updated_count ?? 0} actualizadas`
+        `Importación completada: ${summary.inserted_count} altas · ${summary.updated_count} actualizadas`,
       );
       await qc.invalidateQueries({ queryKey: ["console"] });
       await qc.invalidateQueries({ queryKey: ["people"] });
@@ -46,46 +59,49 @@ export function BatchImportModal({
       setRgpdConsentConfirmed(false);
       onClose();
     } catch {
-      toast.error("No se pudo completar la carga en lote. Verifica los datos e inténtalo de nuevo.");
+      toast.error(
+        "No se pudo completar la carga en lote. Verifica permisos de coordinación, consentimiento y formato.",
+      );
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Importar censo CSV por lote"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && !busy) handleClose();
+      }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border bg-card shadow-2xl">
-        <div className="flex items-center justify-between border-b px-6 py-4">
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl flex-col overflow-hidden rounded-3xl p-0">
+        <div className="border-b px-6 py-4 pr-12">
           <div className="flex items-center gap-2.5">
-            <FileSpreadsheet className="size-5 text-primary" />
+            <FileSpreadsheet className="size-5 shrink-0 text-primary" aria-hidden="true" />
             <div>
-              <h2 className="text-lg font-extrabold text-foreground">Alta Masiva de Personas Mayores (CSV / Excel)</h2>
-              <p className="text-xs text-muted-foreground">
-                Carga 50–500 mayores con su medicación, citas y vecino con llave en segundos. Admite `;` o `,`.
-              </p>
+              <DialogTitle className="text-lg font-extrabold text-foreground">
+                Alta Masiva de Personas Mayores (CSV / Excel)
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">
+                Carga hasta 500 mayores por lote con medicación, citas y vecino con llave. Admite
+                `;` o `,`.
+              </DialogDescription>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Cerrar importador"
-            className="grid size-9 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
-          >
-            <X className="size-5" />
-          </button>
         </div>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-6">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/15">
-              <Upload className="size-3.5" />
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/15 focus-within:ring-2 focus-within:ring-ring">
+              <Upload className="size-3.5" aria-hidden="true" />
               Subir archivo .CSV
-              <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => void handleFile(e)} />
+              <input
+                type="file"
+                accept=".csv,.txt"
+                disabled={busy}
+                className="sr-only"
+                onChange={(e) => void handleFile(e)}
+              />
             </label>
             <button
               type="button"
@@ -107,21 +123,23 @@ export function BatchImportModal({
 
           <div>
             <label className="mb-1 block text-xs font-bold text-muted-foreground">
-              Pega aquí filas desde Excel o CSV (`nombre;edad;telefono;barrio;familia;llave;telefono_llave;medicacion;citas`)
+              Pega aquí filas desde Excel o CSV
+              (`nombre;edad;telefono;barrio;familia;llave;telefono_llave;medicacion;citas`)
             </label>
             <textarea
               rows={6}
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
               placeholder={SAMPLE_BARRIO_CSV}
-              className="w-full rounded-2xl border bg-background p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-primary/40"
+              className="w-full rounded-2xl border bg-background p-3 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
 
           {parsed.warnings.length > 0 && (
-            <div className="rounded-2xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
-              <p className="mb-1 flex items-center gap-1.5 font-bold text-warning">
-                <AlertCircle className="size-4" /> Avisos de validación ({parsed.warnings.length})
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+              <p className="mb-1 flex items-center gap-1.5 font-bold text-amber-900">
+                <AlertCircle className="size-4 text-amber-700" aria-hidden="true" /> Avisos de
+                validación ({parsed.warnings.length})
               </p>
               <ul className="list-disc space-y-0.5 pl-4">
                 {parsed.warnings.slice(0, 6).map((w, i) => (
@@ -133,8 +151,9 @@ export function BatchImportModal({
 
           {parsed.rows.length > 0 && (
             <div className="space-y-2">
-              <p className="flex items-center gap-1.5 text-xs font-bold text-success">
-                <CheckCircle2 className="size-4" /> Vista previa: {parsed.rows.length} personas listas para importar
+              <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                <CheckCircle2 className="size-4" aria-hidden="true" /> Vista previa:{" "}
+                {parsed.rows.length} personas listas para importar
               </p>
               <div className="max-h-52 overflow-auto rounded-2xl border">
                 <table className="w-full text-left text-xs">
@@ -172,31 +191,43 @@ export function BatchImportModal({
                 />
                 <span>
                   Confirmo como coordinador/a que la entidad cuenta con{" "}
-                  <strong>consentimiento explícito RGPD Art. 9.2(a)</strong> e información previa de las personas mayores o tutores para recibir llamadas automatizadas de seguimiento preventivo.
+                  <strong>consentimiento explícito RGPD Art. 9.2(a)</strong> e información previa de
+                  las personas mayores o tutores para recibir llamadas automatizadas de seguimiento
+                  preventivo.
                 </span>
               </label>
             </div>
+          )}
+          {parsed.rows.length > MAX_IMPORT_ROWS && (
+            <p
+              role="alert"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950"
+            >
+              Se detectaron {parsed.rows.length} filas. Este lote importará las primeras{" "}
+              {MAX_IMPORT_ROWS}; divide el archivo para cargar el resto.
+            </p>
           )}
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t bg-secondary/30 px-6 py-4">
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-xl border bg-card px-4 py-2 text-xs font-bold text-foreground hover:bg-secondary"
+            disabled={busy}
+            onClick={handleClose}
+            className="min-h-10 rounded-xl border bg-card px-4 py-2 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Cancelar
           </button>
           <button
             type="button"
-            disabled={busy || parsed.rows.length === 0 || !rgpdConsentConfirmed}
+            disabled={busy || rowsToImport.length === 0 || !rgpdConsentConfirmed}
             onClick={() => void handleImport()}
-            className="rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            className="min-h-10 rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {busy ? "Importando…" : `Importar ${parsed.rows.length} personas`}
+            {busy ? "Importando…" : `Importar ${rowsToImport.length} personas`}
           </button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

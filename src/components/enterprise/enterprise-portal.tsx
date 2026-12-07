@@ -145,52 +145,41 @@ export function EnterprisePortal() {
   return (
     <div className="mx-auto max-w-[1380px] space-y-10 px-4 py-8 md:px-8">
       {/* Executive Hero */}
-      <section className="relative overflow-hidden rounded-3xl border bg-card p-7 shadow-sm md:p-10">
+      <section className="relative overflow-hidden rounded-3xl border bg-card p-6 shadow-sm md:p-10">
         <div className="grid gap-8 lg:grid-cols-[1.25fr_420px] lg:items-center">
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
-                <Building2 className="size-3.5" />
-                OYE Enterprise · Aseguradoras · Teleasistencia · AAPP
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
-                <CheckCircle2 className="size-3.5" />0 € Hardware · Compatible Fijo Analógico
-              </span>
-            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
+              <Building2 className="size-3.5" aria-hidden="true" />
+              OYE Enterprise · 0 € Hardware · Compatible Fijo Analógico
+            </span>
 
-            <h1 className="text-3xl font-black tracking-tight text-foreground sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
+            <h1 className="text-3xl font-black tracking-tight text-balance text-foreground sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
               Acompañamiento clínico diario por voz IA y despacho vecinal verificable para toda tu
               cohorte senior
             </h1>
 
-            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-              OYE llama cada día desde voz telefónica natural —sin tablets, relojes ni micrófonos en
-              el dormitorio— filtra automáticamente en verde las llamadas estables, extrae
-              biomarcadores vocales longitudinales y eleva únicamente casos críticos y preventivos a
-              una Torre de Control SLA con cierre humano.
+            <p className="max-w-2xl text-sm leading-relaxed text-pretty text-muted-foreground sm:text-base">
+              OYE llama cada día desde voz telefónica natural —sin tablets ni micrófonos en el
+              dormitorio—, filtra en verde las llamadas estables, extrae biomarcadores vocales
+              longitudinales y eleva solo los casos preventivos o críticos a la Torre de Control
+              SLA.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 to="/consola"
-                className="inline-flex items-center gap-2 rounded-2xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Sparkles className="size-4" />
+                <Sparkles className="size-4" aria-hidden="true" />
                 Abrir Consola Operativa en Vivo
-                <ArrowRight className="size-4" />
+                <ArrowRight className="size-4" aria-hidden="true" />
               </Link>
               <a
                 href="#sandbox-clinico"
-                className="inline-flex items-center gap-2 rounded-2xl border bg-background px-5 py-3 text-sm font-bold text-foreground transition-colors hover:bg-secondary"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl border bg-background px-5 py-3 text-sm font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Activity className="size-4 text-primary" />
+                <Activity className="size-4 text-primary" aria-hidden="true" />
                 Probar Sandbox Clínico GPT-4o
-              </a>
-              <a
-                href="#simulador-roi"
-                className="inline-flex items-center gap-1.5 px-2 py-2 text-xs font-bold text-primary hover:underline"
-              >
-                Simular ahorro en cohorte ↓
               </a>
             </div>
           </div>
@@ -201,7 +190,7 @@ export function EnterprisePortal() {
               <span className="text-xs font-extrabold uppercase tracking-wider text-primary">
                 Ficha Técnica Verificada
               </span>
-              <span className="rounded-full bg-card px-2.5 py-0.5 text-[10px] font-bold text-foreground border">
+              <span className="rounded-full border bg-card px-2.5 py-0.5 text-[11px] font-bold text-foreground">
                 Arquitectura Activa
               </span>
             </div>
@@ -211,19 +200,19 @@ export function EnterprisePortal() {
                 <dt className="text-[11px] font-semibold text-muted-foreground">
                   Hardware en casa
                 </dt>
-                <dd className="mt-0.5 text-lg font-black text-foreground">0 €</dd>
+                <dd className="mt-0.5 text-lg font-black tabular-nums text-foreground">0 €</dd>
               </div>
               <div className="rounded-xl border bg-card p-3">
                 <dt className="text-[11px] font-semibold text-muted-foreground">
                   Escalado urgente
                 </dt>
-                <dd className="mt-0.5 text-lg font-black text-primary">&lt; 300 ms</dd>
+                <dd className="mt-0.5 text-lg font-black tabular-nums text-primary">&lt; 300 ms</dd>
               </div>
               <div className="rounded-xl border bg-card p-3">
                 <dt className="text-[11px] font-semibold text-muted-foreground">
                   Horario silencio
                 </dt>
-                <dd className="mt-0.5 text-lg font-black text-foreground">22–08 h</dd>
+                <dd className="mt-0.5 text-lg font-black tabular-nums text-foreground">22–08 h</dd>
               </div>
               <div className="rounded-xl border bg-card p-3">
                 <dt className="text-[11px] font-semibold text-muted-foreground">
@@ -233,17 +222,11 @@ export function EnterprisePortal() {
               </div>
             </dl>
 
-            <div className="rounded-xl border bg-card p-3 text-[11px] text-muted-foreground space-y-1.5">
-              <p className="font-bold text-foreground flex items-center gap-1.5">
-                <PhoneCall className="size-3.5 text-primary" />
-                Acceso inmediato para equipos evaluadores
-              </p>
-              <p>
-                Entra en <strong>/consola</strong> y pulsa{" "}
-                <em>&ldquo;Entrar como Coordinación ONG (Ana Torres)&rdquo;</em> para auditar triaje
-                SLA, despacho vecinal y FHIR R4 en tiempo real.
-              </p>
-            </div>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Acceso evaluador inmediato en <strong className="text-foreground">/consola</strong>{" "}
+              como <em>Coordinación ONG (Ana Torres)</em> para auditar triaje SLA, despacho y FHIR
+              R4.
+            </p>
           </aside>
         </div>
       </section>
@@ -322,7 +305,7 @@ export function EnterprisePortal() {
                 <button
                   type="button"
                   onClick={copySampleFhir}
-                  className="inline-flex items-center gap-1 rounded-lg border bg-card px-2.5 py-1 text-[11px] font-bold text-foreground hover:bg-secondary cursor-pointer"
+                  className="inline-flex min-h-9 items-center gap-1 rounded-lg border bg-card px-3 py-1.5 text-xs font-bold text-foreground hover:bg-secondary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {copiedFhir ? (
                     <Check className="size-3 text-emerald-600" />
@@ -387,7 +370,12 @@ export function EnterprisePortal() {
           </p>
         </div>
 
-        <div className="overflow-x-auto rounded-2xl border">
+        <div
+          role="region"
+          tabIndex={0}
+          aria-label="Tabla comparativa de competidores B2B"
+          className="overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           <table className="w-full min-w-[860px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b bg-secondary/45">

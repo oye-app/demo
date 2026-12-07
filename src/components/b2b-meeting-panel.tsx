@@ -14,9 +14,9 @@ export function B2BModeSelector() {
         <button
           type="button"
           onClick={() => setMode("aseguradora")}
-          className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/80 px-2.5 py-1 text-[11px] font-semibold text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border/80 bg-card/80 px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:border-primary/40 hover:text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Building2 className="size-3" />
+          <Building2 className="size-3.5" aria-hidden="true" />
           Modo B2B
         </button>
       </div>
@@ -31,17 +31,17 @@ export function B2BModeSelector() {
       className="rounded-2xl border border-primary/25 bg-primary/5 p-2.5 space-y-2"
     >
       <div className="flex items-center justify-between gap-2 px-1">
-        <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-primary">
-          <Building2 className="size-3.5" />
+        <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+          <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
           Modo Reunión B2B · {activeMeta?.clients}
         </span>
         <button
           type="button"
           onClick={() => setMode("standard")}
           aria-label="Cerrar modo B2B"
-          className="inline-flex items-center gap-1 rounded-full bg-background/80 px-2 py-0.5 text-[10px] font-bold text-muted-foreground hover:text-foreground"
+          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-background/90 px-3 py-1 text-xs font-bold text-foreground/85 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <X className="size-3" />
+          <X className="size-3.5" aria-hidden="true" />
           Estándar
         </button>
       </div>
@@ -52,11 +52,12 @@ export function B2BModeSelector() {
             <button
               key={opt.id}
               type="button"
+              aria-pressed={selected}
               onClick={() => setMode(opt.id as B2BClientMode)}
-              className={`rounded-xl px-2 py-1.5 text-center text-[11px] font-bold transition-colors ${
+              className={`min-h-10 rounded-xl px-2 py-1.5 text-center text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selected
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-background/80 text-foreground hover:bg-background"
+                  : "bg-background/85 text-foreground hover:bg-background"
               }`}
             >
               {opt.shortLabel}
@@ -79,13 +80,7 @@ function B2BExecutivePanelWithQuery({
   return <B2BExecutivePanelView mode={mode} log={log} resolvedLogs={fetchedLogs} />;
 }
 
-export function B2BExecutivePanel({
-  log,
-  allLogs,
-}: {
-  log: CallLogRow;
-  allLogs?: CallLogRow[];
-}) {
+export function B2BExecutivePanel({ log, allLogs }: { log: CallLogRow; allLogs?: CallLogRow[] }) {
   const [mode] = useB2BMode();
   const queryClient = useContext(QueryClientContext);
   if (mode === "standard" || log.status !== "completada") return null;
@@ -108,7 +103,6 @@ function B2BExecutivePanelView({
   log: CallLogRow;
   resolvedLogs: CallLogRow[];
 }) {
-
   const report = log.report;
   const alertLevel = report?.nivel_alerta || log.nivel_alerta || "VERDE";
   const summary = computeLongitudinalMetrics(resolvedLogs);
@@ -136,25 +130,34 @@ function B2BExecutivePanelView({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-background/85 p-2.5">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Adherencia & Rutina</span>
+            <span className="block text-[10px] font-semibold text-muted-foreground">
+              Adherencia & Rutina
+            </span>
             <span className="font-bold text-foreground">
-              Med: {selfCare?.adherencia_medicacion ?? "—"} · Comida: {selfCare?.alimentacion_hidratacion ?? "—"}
+              Med: {selfCare?.adherencia_medicacion ?? "—"} · Comida:{" "}
+              {selfCare?.alimentacion_hidratacion ?? "—"}
             </span>
           </div>
           <div className="rounded-xl bg-background/85 p-2.5">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Fluidez & Biomarcadores</span>
+            <span className="block text-[10px] font-semibold text-muted-foreground">
+              Fluidez & Biomarcadores
+            </span>
             <span className="font-bold text-foreground">
               {vocal?.biomarcadores
                 ? `${vocal.biomarcadores.riqueza_lexica_pct}% léxico · ${vocal.biomarcadores.palabras_por_respuesta} pal/resp`
-                : vocal?.estado ?? "FLUIDO_ORIENTADO"}
+                : (vocal?.estado ?? "FLUIDO_ORIENTADO")}
             </span>
           </div>
           <div className="rounded-xl bg-background/85 p-2.5">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Filtro Sin Derivación</span>
+            <span className="block text-[10px] font-semibold text-muted-foreground">
+              Filtro Sin Derivación
+            </span>
             <span className="font-bold text-foreground">{realGreenLabel} (obj. ~85% verdes)</span>
           </div>
           <div className="rounded-xl bg-background/85 p-2.5">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Prevención Evitable</span>
+            <span className="block text-[10px] font-semibold text-muted-foreground">
+              Prevención Evitable
+            </span>
             <span className="font-bold text-foreground">
               {summary.silentDeterioration
                 ? "Deterioro detectado antes de urgencia"
@@ -180,13 +183,17 @@ function B2BExecutivePanelView({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-background/85 p-2.5">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Triaje Centralita</span>
+            <span className="block text-[10px] font-semibold text-muted-foreground">
+              Triaje Centralita
+            </span>
             <span className="font-bold text-foreground">
               Semáforo {alertLevel} · {referral?.anillo_derivacion_recomendado ?? "NINGUNO"}
             </span>
           </div>
           <div className="rounded-xl bg-background/85 p-2.5">
-            <span className="block text-[10px] font-semibold text-muted-foreground">Marco Estatal 2026-2030</span>
+            <span className="block text-[10px] font-semibold text-muted-foreground">
+              Marco Estatal 2026-2030
+            </span>
             <span className="font-bold text-foreground truncate block">
               {referral?.prescripcion_social_barrio ?? "Seguimiento comunitario"}
             </span>
@@ -194,7 +201,8 @@ function B2BExecutivePanelView({
         </div>
         {quotes[0] && (
           <p className="rounded-xl bg-background/85 p-2.5 italic text-foreground/90">
-            <strong className="not-italic text-primary">Evidencia literal para operador: </strong>«{quotes[0]}»
+            <strong className="not-italic text-primary">Evidencia literal para operador: </strong>«
+            {quotes[0]}»
           </p>
         )}
       </div>
@@ -214,15 +222,23 @@ function B2BExecutivePanelView({
       </div>
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-xl bg-background/85 p-2.5">
-          <span className="block text-[10px] font-semibold text-muted-foreground">Soledad UCLA-3</span>
+          <span className="block text-[10px] font-semibold text-muted-foreground">
+            Soledad UCLA-3
+          </span>
           <span className="font-bold text-foreground">{ucla?.puntuacion_estimada ?? "3"}/9</span>
         </div>
         <div className="rounded-xl bg-background/85 p-2.5">
-          <span className="block text-[10px] font-semibold text-muted-foreground">Yesavage GDS-5</span>
-          <span className="font-bold text-foreground">{yesavage?.puntuacion_estimada ?? "0"}/5</span>
+          <span className="block text-[10px] font-semibold text-muted-foreground">
+            Yesavage GDS-5
+          </span>
+          <span className="font-bold text-foreground">
+            {yesavage?.puntuacion_estimada ?? "0"}/5
+          </span>
         </div>
         <div className="rounded-xl bg-background/85 p-2.5">
-          <span className="block text-[10px] font-semibold text-muted-foreground">Protocolo «Voy yo»</span>
+          <span className="block text-[10px] font-semibold text-muted-foreground">
+            Protocolo «Voy yo»
+          </span>
           <span className="font-bold text-foreground">
             {referral?.activar_protocolo_voy_yo ? "Activado (vecino)" : "En prevención"}
           </span>

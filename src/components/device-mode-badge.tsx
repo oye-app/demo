@@ -16,11 +16,16 @@ export function DeviceModeBadge({ compact = false }: { compact?: boolean }) {
         type="button"
         onClick={() => setPreference(isAuto ? (isDesktop ? "mobile" : "desktop") : "auto")}
         title={`Dispositivo detectado: ${detectedMode === "desktop" ? "Escritorio" : "Móvil"}. Pulsa para alternar o volver a Automático.`}
-        className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-2.5 py-1.5 text-[11px] font-bold text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors cursor-pointer"
+        aria-label={`Modo actual: ${isDesktop ? "Escritorio" : "Móvil"} (${isAuto ? "Automático" : "Manual"}). Pulsa para cambiar.`}
+        className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-bold text-foreground shadow-2xs transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {isDesktop ? <Monitor className="size-3.5 text-primary" /> : <Smartphone className="size-3.5 text-primary" />}
+        {isDesktop ? (
+          <Monitor className="size-4 text-primary" aria-hidden="true" />
+        ) : (
+          <Smartphone className="size-4 text-primary" aria-hidden="true" />
+        )}
         <span>{isDesktop ? "Desktop" : "Móvil"}</span>
-        <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-extrabold text-primary">
+        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-extrabold text-primary">
           {isAuto ? "Auto" : "Manual"}
         </span>
       </button>
@@ -31,22 +36,26 @@ export function DeviceModeBadge({ compact = false }: { compact?: boolean }) {
     <div
       role="group"
       aria-label="Selector automático de vista Escritorio o Móvil"
-      className="rounded-2xl border bg-secondary/40 p-2.5 space-y-2"
+      className="space-y-2 rounded-2xl border bg-secondary/40 p-2.5"
     >
-      <div className="flex items-center justify-between gap-2 text-[11px]">
-        <span className="inline-flex items-center gap-1 font-extrabold text-foreground">
-          {isDesktop ? <Monitor className="size-3.5 text-primary" /> : <Smartphone className="size-3.5 text-primary" />}
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-extrabold text-foreground">
+          {isDesktop ? (
+            <Monitor className="size-4 text-primary" aria-hidden="true" />
+          ) : (
+            <Smartphone className="size-4 text-primary" aria-hidden="true" />
+          )}
           {isDesktop ? "Vista Escritorio" : "Vista Móvil"}
         </span>
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary">
-          <Sparkles className="size-3" />
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
+          <Sparkles className="size-3.5" aria-hidden="true" />
           {isAuto
             ? `Auto (${detectedMode === "desktop" ? "PC" : "Móvil"})`
             : `Forzado (${preference === "desktop" ? "PC" : "Móvil"})`}
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-1 rounded-xl bg-card p-1 border">
+      <div className="grid grid-cols-3 gap-1 rounded-xl border bg-card p-1">
         {OPTIONS.map((opt) => {
           const active = preference === opt.id;
           return (
@@ -55,8 +64,10 @@ export function DeviceModeBadge({ compact = false }: { compact?: boolean }) {
               type="button"
               onClick={() => setPreference(opt.id)}
               aria-pressed={active}
-              className={`rounded-lg py-1 text-[10px] font-extrabold transition-colors cursor-pointer ${
-                active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary"
+              className={`min-h-9 cursor-pointer rounded-lg px-2 py-1 text-xs font-extrabold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                active
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground"
               }`}
             >
               {opt.label}

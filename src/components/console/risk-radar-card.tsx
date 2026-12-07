@@ -1,4 +1,13 @@
-import { Activity, AlertTriangle, ArrowUpRight, CheckCircle2, PhoneCall, ShieldAlert, Sparkles, Users } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  PhoneCall,
+  ShieldAlert,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import type { PredictiveRiskRadar, RiskAction } from "@/lib/console";
 
 type RiskRadarCardProps = {
@@ -38,8 +47,10 @@ const TIER_STYLES: Record<
 };
 
 function actionIcon(actionType: RiskAction["actionType"]) {
-  if (actionType === "call_now") return <PhoneCall className="w-3.5 h-3.5 text-rose-600 shrink-0" />;
-  if (actionType === "assign_volunteer") return <Users className="w-3.5 h-3.5 text-sky-600 shrink-0" />;
+  if (actionType === "call_now")
+    return <PhoneCall className="w-3.5 h-3.5 text-rose-600 shrink-0" />;
+  if (actionType === "assign_volunteer")
+    return <Users className="w-3.5 h-3.5 text-sky-600 shrink-0" />;
   return <Activity className="w-3.5 h-3.5 text-emerald-700 shrink-0" />;
 }
 
@@ -58,7 +69,8 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
             </h3>
           </div>
           <p className="text-[11px] text-slate-600 mt-0.5">
-            Score explicable 0–100 basado en historial clínico, biometría vocal y brechas de seguimiento.
+            Score explicable 0–100 basado en historial clínico, biometría vocal y brechas de
+            seguimiento.
           </p>
         </div>
 
@@ -69,7 +81,9 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
           >
             Datos reales: {radar.dataCompletenessPct}%
           </span>
-          <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide ${style.badge}`}>
+          <span
+            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold tracking-wide ${style.badge}`}
+          >
             {style.label} · {radar.score}/100
           </span>
         </div>
@@ -83,7 +97,7 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
             style={{ width: `${Math.max(4, radar.score)}%` }}
           />
         </div>
-        <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 tabular-nums">
+        <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 tabular-nums">
           <span>0 · Estable</span>
           <span>45 · Elevado</span>
           <span>70+ · Intervención prioritaria</span>
@@ -100,25 +114,34 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
             <div className="min-w-0">
               <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                 {d.severity === "high" ? (
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <AlertTriangle
+                    className="w-3.5 h-3.5 text-rose-600 shrink-0"
+                    aria-hidden="true"
+                  />
                 ) : d.severity === "medium" ? (
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <AlertTriangle
+                    className="w-3.5 h-3.5 text-amber-700 shrink-0"
+                    aria-hidden="true"
+                  />
                 ) : (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <CheckCircle2
+                    className="w-3.5 h-3.5 text-emerald-700 shrink-0"
+                    aria-hidden="true"
+                  />
                 )}
                 <span className="truncate">{d.label}</span>
               </p>
-              <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">{d.detail}</p>
+              <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">{d.detail}</p>
             </div>
             <span
-              className={`shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md tabular-nums ${
+              className={`shrink-0 text-[11px] font-extrabold px-2 py-0.5 rounded-md tabular-nums ${
                 d.points > 0
                   ? d.severity === "high"
                     ? "bg-rose-100 text-rose-800"
                     : "bg-amber-100 text-amber-800"
                   : d.points < 0
-                  ? "bg-emerald-100 text-emerald-800"
-                  : "bg-slate-100 text-slate-600"
+                    ? "bg-emerald-100 text-emerald-800"
+                    : "bg-slate-100 text-slate-700"
               }`}
             >
               {d.points > 0 ? `+${d.points}` : d.points} pts
@@ -131,7 +154,7 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
       {vocalBaseline.sampleCount > 0 && (
         <div className="rounded-xl bg-white/90 border border-slate-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
           <div className="flex items-center gap-1.5 text-slate-700 font-semibold">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <Sparkles className="w-3.5 h-3.5 text-indigo-700 shrink-0" aria-hidden="true" />
             <span>
               Biomarcador vocal personal ({vocalBaseline.sampleCount}{" "}
               {vocalBaseline.sampleCount === 1 ? "llamada" : "llamadas"}):{" "}
@@ -139,7 +162,7 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
                 {vocalBaseline.latestLexicalPct}% riqueza léxica
               </strong>
               {vocalBaseline.sampleCount >= 2 && vocalBaseline.baselineLexicalPct !== null && (
-                <span className="text-slate-500">
+                <span className="text-slate-600">
                   {" "}
                   (base propia {vocalBaseline.baselineLexicalPct}%,{" "}
                   {vocalBaseline.deltaLexicalPct !== null && vocalBaseline.deltaLexicalPct > 0
@@ -151,12 +174,17 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
             </span>
           </div>
           {vocalBaseline.latestWordsPerTurn !== null && (
-            <span className="text-slate-500 tabular-nums">
-              {vocalBaseline.latestWordsPerTurn} pal/resp
-              {vocalBaseline.latestLatencySec !== null ? ` · ${vocalBaseline.latestLatencySec}s latencia` : ""}
-              {vocalBaseline.latestSpeechRatePpm !== null ? ` · ${vocalBaseline.latestSpeechRatePpm} ppm` : ""}
-              {vocalBaseline.latestRepetitionIndex !== null && vocalBaseline.latestRepetitionIndex > 0
-                ? ` · ${Math.round(vocalBaseline.latestRepetitionIndex * 100)}% rep.`
+            <span className="text-slate-600 tabular-nums">
+              {vocalBaseline.latestWordsPerTurn} palabras/turno
+              {vocalBaseline.latestLatencySec !== null
+                ? ` · ${vocalBaseline.latestLatencySec} s latencia`
+                : ""}
+              {vocalBaseline.latestSpeechRatePpm !== null
+                ? ` · ${vocalBaseline.latestSpeechRatePpm} ppm`
+                : ""}
+              {vocalBaseline.latestRepetitionIndex !== null &&
+              vocalBaseline.latestRepetitionIndex > 0
+                ? ` · ${Math.round(vocalBaseline.latestRepetitionIndex * 100)}% repetición`
                 : ""}
             </span>
           )}
@@ -165,7 +193,7 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
 
       {/* Next Best Actions (1-Click Dispatch) */}
       <div className="pt-1 border-t border-slate-200/70">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">
           Siguientes Mejores Acciones (1 clic)
         </p>
         <div className="flex flex-wrap gap-2">
@@ -175,11 +203,11 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
               type="button"
               onClick={() => onAction?.(act.actionType)}
               title={act.rationale}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 shadow-xs transition cursor-pointer"
+              className="inline-flex min-h-9 items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {actionIcon(act.actionType)}
               <span>{act.label}</span>
-              <ArrowUpRight className="w-3 h-3 text-slate-400" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
             </button>
           ))}
         </div>

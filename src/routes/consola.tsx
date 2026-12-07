@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   BarChart3,
   Building2,
   Calculator,
@@ -21,6 +22,7 @@ import {
   Loader2,
   LogOut,
   MapPin,
+  MoreHorizontal,
   PauseCircle,
   Phone,
   PhoneCall,
@@ -470,6 +472,9 @@ function ConsoleWorkspace({
   useConsoleRealtimeSync(!!isOperator);
 
   const [tab, setTab] = useState<ConsoleTab>("triaje");
+  const [impactTab, setImpactTab] = useState<"metrics" | "interop">("metrics");
+  const [mobileShowDetail, setMobileShowDetail] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string>("");
   const [importOpen, setImportOpen] = useState(false);
 
@@ -628,50 +633,111 @@ function ConsoleWorkspace({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
             <DeviceModeBadge compact />
             <button
               type="button"
               onClick={() => setImportOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/15"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-bold text-primary hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <FileSpreadsheet className="size-3.5" />
+              <FileSpreadsheet className="size-3.5" aria-hidden="true" />
               Importar CSV
             </button>
             <button
               type="button"
               onClick={handleExportCsv}
               disabled={census.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Download className="size-3.5" />
+              <Download className="size-3.5" aria-hidden="true" />
               Exportar CSV
             </button>
             <Link
               to="/empresas"
-              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-bold text-primary hover:bg-secondary"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3 py-2 text-xs font-bold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Calculator className="size-3.5" />
+              <Calculator className="size-3.5" aria-hidden="true" />
               Portal B2B & ROI
             </Link>
             <Link
               to="/"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary/80"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Smartphone className="size-3.5" />
+              <Smartphone className="size-3.5" aria-hidden="true" />
               App móvil
             </Link>
             <button
               type="button"
               onClick={() => void handleSignOut()}
               aria-label="Cerrar sesión de consola"
-              className="inline-flex items-center gap-1 rounded-xl border bg-background px-2.5 py-2 text-xs font-bold text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              className="inline-flex min-h-10 items-center gap-1 rounded-xl border bg-background px-2.5 py-2 text-xs font-bold text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <LogOut className="size-3.5" />
+              <LogOut className="size-3.5" aria-hidden="true" />
               Salir
             </button>
           </div>
+
+          {/* Mobile compact header actions */}
+          <div className="flex items-center gap-1.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-primary/30 bg-primary/10 px-2.5 py-1.5 text-xs font-bold text-primary"
+            >
+              <FileSpreadsheet className="size-3.5" aria-hidden="true" />
+              CSV
+            </button>
+            <button
+              type="button"
+              aria-expanded={headerMenuOpen}
+              aria-label="Más opciones de consola"
+              onClick={() => setHeaderMenuOpen((v) => !v)}
+              className="inline-flex min-h-10 items-center gap-1 rounded-xl border bg-card px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-secondary"
+            >
+              <MoreHorizontal className="size-4" aria-hidden="true" />
+              Más
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              aria-label="Cerrar sesión de consola"
+              className="inline-flex min-h-10 items-center rounded-xl border bg-background px-2.5 py-1.5 text-xs font-bold text-muted-foreground hover:text-destructive"
+            >
+              <LogOut className="size-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
+        {headerMenuOpen && (
+          <div className="mx-auto mt-3 flex max-w-[1440px] flex-wrap items-center gap-2 border-t pt-3 md:hidden">
+            <DeviceModeBadge compact />
+            <button
+              type="button"
+              onClick={() => {
+                handleExportCsv();
+                setHeaderMenuOpen(false);
+              }}
+              disabled={census.length === 0}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-bold text-foreground disabled:opacity-50"
+            >
+              <Download className="size-3.5" aria-hidden="true" />
+              Exportar CSV
+            </button>
+            <Link
+              to="/empresas"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-bold text-primary"
+            >
+              <Calculator className="size-3.5" aria-hidden="true" />
+              Portal B2B & ROI
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-secondary px-3 py-1.5 text-xs font-bold text-foreground"
+            >
+              <Smartphone className="size-3.5" aria-hidden="true" />
+              App móvil
+            </Link>
+          </div>
+        )}
       </header>
 
       <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-5 lg:flex-row md:px-6">
@@ -700,7 +766,10 @@ function ConsoleWorkspace({
                   key={item.id}
                   type="button"
                   aria-current={active ? "page" : undefined}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    setTab(item.id);
+                    if (item.id === "triaje") setMobileShowDetail(false);
+                  }}
                   className={`flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-bold transition-colors ${
                     active
                       ? "bg-primary text-primary-foreground shadow-sm"
@@ -870,6 +939,8 @@ function ConsoleWorkspace({
               volunteers={volunteers}
               selected={selected}
               onSelect={setSelectedId}
+              mobileShowDetail={mobileShowDetail}
+              onMobileShowDetailChange={setMobileShowDetail}
               summary={summary}
             />
           ) : tab === "agenda" ? (
@@ -877,6 +948,7 @@ function ConsoleWorkspace({
               census={census}
               onInspect={(id) => {
                 setSelectedId(id);
+                setMobileShowDetail(true);
                 setTab("triaje");
               }}
             />
@@ -885,6 +957,7 @@ function ConsoleWorkspace({
               census={census}
               onInspect={(id) => {
                 setSelectedId(id);
+                setMobileShowDetail(true);
                 setTab("triaje");
               }}
               onOpenImport={() => setImportOpen(true)}
@@ -892,15 +965,58 @@ function ConsoleWorkspace({
           ) : tab === "voluntarios" ? (
             <VolunteersNetworkView census={census} volunteers={volunteers} />
           ) : (
-            <div className="space-y-6">
-              <AnalyticsPanel
-                census={census}
-                volunteers={volunteers}
-                summary={summary}
-                qaMetrics={qaMetrics}
-              />
-              <FhirViewerCard census={census} />
-              <WebhookAuditDispatchCard census={census} />
+            <div className="space-y-5">
+              <div
+                role="tablist"
+                aria-label="Subvistas de Impacto y FHIR"
+                className="inline-flex flex-wrap gap-1 rounded-2xl border bg-card p-1 shadow-xs"
+              >
+                <button
+                  id="impact-tab-metrics"
+                  type="button"
+                  role="tab"
+                  aria-selected={impactTab === "metrics"}
+                  aria-controls="impact-tabpanel"
+                  onClick={() => setImpactTab("metrics")}
+                  className={`min-h-10 rounded-xl px-4 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    impactTab === "metrics"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  }`}
+                >
+                  Métricas Clínicas & ROI
+                </button>
+                <button
+                  id="impact-tab-interop"
+                  type="button"
+                  role="tab"
+                  aria-selected={impactTab === "interop"}
+                  aria-controls="impact-tabpanel"
+                  onClick={() => setImpactTab("interop")}
+                  className={`min-h-10 rounded-xl px-4 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    impactTab === "interop"
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                  }`}
+                >
+                  FHIR R4 & Auditoría Webhooks
+                </button>
+              </div>
+              <div id="impact-tabpanel" role="tabpanel" aria-labelledby={`impact-tab-${impactTab}`}>
+                {impactTab === "metrics" ? (
+                  <AnalyticsPanel
+                    census={census}
+                    volunteers={volunteers}
+                    summary={summary}
+                    qaMetrics={qaMetrics}
+                  />
+                ) : (
+                  <div className="space-y-6">
+                    <FhirViewerCard census={census} />
+                    <WebhookAuditDispatchCard census={census} />
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </main>
@@ -932,12 +1048,16 @@ function TriageCommandView({
   volunteers,
   selected,
   onSelect,
+  mobileShowDetail,
+  onMobileShowDetailChange,
   summary,
 }: {
   census: ConsoleCensusRow[];
   volunteers: ConsoleVolunteerRow[];
   selected: ConsoleCensusRow | null;
   onSelect: (id: string) => void;
+  mobileShowDetail: boolean;
+  onMobileShowDetailChange: (v: boolean) => void;
   summary: ReturnType<typeof useConsoleCohortSummary>["data"] extends infer S ? S | null : null;
 }) {
   const [queueFilter, setQueueFilter] = useState<"all" | "urgent" | "green">("all");
@@ -1051,7 +1171,9 @@ function TriageCommandView({
         {/* Left Queue */}
         <section
           data-console-queue="true"
-          className="flex flex-col overflow-hidden rounded-3xl border bg-card shadow-sm print:hidden"
+          className={`flex-col overflow-hidden rounded-3xl border bg-card shadow-sm print:hidden ${
+            mobileShowDetail && selected ? "hidden lg:flex" : "flex"
+          }`}
         >
           <div className="border-b p-3">
             <div className="relative">
@@ -1103,7 +1225,10 @@ function TriageCommandView({
                     key={row.senior_id}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => onSelect(row.senior_id)}
+                    onClick={() => {
+                      onSelect(row.senior_id);
+                      onMobileShowDetailChange(true);
+                    }}
                     className={`w-full p-3.5 text-left transition-colors ${
                       isSelected
                         ? "bg-primary/8 ring-1 ring-inset ring-primary/30"
@@ -1170,9 +1295,25 @@ function TriageCommandView({
         </section>
 
         {/* Right Full 360 Dossier Workspace */}
-        <section className="min-w-0 space-y-4">
+        <section
+          className={`min-w-0 space-y-4 ${mobileShowDetail && selected ? "block" : "hidden lg:block"}`}
+        >
+          {selected && (
+            <button
+              type="button"
+              onClick={() => onMobileShowDetailChange(false)}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3.5 py-2 text-xs font-bold text-primary shadow-xs hover:bg-secondary lg:hidden print:hidden"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Volver a la cola ({filtered.length})
+            </button>
+          )}
           {selected ? (
-            <SeniorCommandDetail senior={selected} volunteers={volunteers} />
+            <SeniorCommandDetail
+              key={selected.senior_id}
+              senior={selected}
+              volunteers={volunteers}
+            />
           ) : (
             <div className="rounded-3xl border bg-card p-10 text-center text-sm text-muted-foreground">
               Selecciona una persona del censo para abrir su expediente clínico en vivo.
@@ -1373,7 +1514,7 @@ function SeniorCommandDetail({
 
         {/* Dossier View Tabs */}
         <div
-          role="group"
+          role="tablist"
           aria-label="Vistas del expediente"
           className="flex flex-wrap gap-1.5 border-t pt-3 print:hidden"
         >
@@ -1390,10 +1531,13 @@ function SeniorCommandDetail({
           ).map(([id, label]) => (
             <button
               key={id}
+              id={`console-detail-tab-${id}`}
               type="button"
-              aria-pressed={detailTab === id}
+              role="tab"
+              aria-selected={detailTab === id}
+              aria-controls="console-detail-tabpanel"
               onClick={() => setDetailTab(id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold tabular-nums transition-colors ${
+              className={`min-h-10 rounded-xl px-3.5 py-2 text-xs font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 detailTab === id
                   ? "bg-primary text-primary-foreground"
                   : "bg-secondary text-foreground hover:bg-secondary/80"
@@ -1405,53 +1549,77 @@ function SeniorCommandDetail({
         </div>
       </div>
 
-      {detailTab === "resumen" ? (
-        <div className="space-y-4">
-          <div className="print:hidden">
-            <RiskRadarCard
-              radar={riskRadar}
-              seniorName={senior.name}
-              onAction={(actionType) => {
-                if (actionType === "call_now") {
-                  void navigate({ to: "/llamada", search: { sid: senior.senior_id } });
-                } else if (actionType === "open_dossier") {
-                  setDetailTab("bitacora");
-                } else {
-                  toast.info(
-                    "Usa el panel de Despacho superior para asignar o coordinar el voluntario cercano.",
-                  );
-                }
-              }}
-            />
-          </div>
-          <div className="print:hidden">
-            <DispatchPanel senior={senior} volunteers={volunteers} />
-          </div>
-          {latestLog ? (
-            <SituationReportCard
-              log={latestLog}
-              showExecutiveOnly={false}
-              keyContact={{ name: senior.key_contact_name, phone: senior.key_contact_phone }}
-              onRetryCall={() =>
-                void navigate({ to: "/llamada", search: { sid: senior.senior_id } })
-              }
-            />
-          ) : (
-            <div className="rounded-3xl border bg-card p-6 text-xs text-muted-foreground">
-              Todavía no hay una llamada analizada para <strong>{senior.name}</strong>.
+      <div
+        id="console-detail-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`console-detail-tab-${detailTab}`}
+      >
+        {detailTab === "resumen" ? (
+          <div className="space-y-4">
+            <div className="print:hidden">
+              <RiskRadarCard
+                radar={riskRadar}
+                seniorName={senior.name}
+                onAction={(actionType) => {
+                  if (actionType === "call_now") {
+                    void navigate({ to: "/llamada", search: { sid: senior.senior_id } });
+                  } else if (actionType === "open_dossier") {
+                    setDetailTab("bitacora");
+                  } else {
+                    toast.info(
+                      "Usa el panel de Despacho superior para asignar o coordinar el voluntario cercano.",
+                    );
+                  }
+                }}
+              />
             </div>
-          )}
-          {logs.length > 0 && <FamilyWeeklyDigest seniorName={senior.name} logs={logs} />}
-        </div>
-      ) : detailTab === "curva" ? (
-        <ClinicalTrajectoryChart seniorName={senior.name} logs={logs} />
-      ) : detailTab === "bitacora" ? (
-        <DossierTimelinePanel senior={senior} logs={logs} />
-      ) : (
-        <VeracityAuditPanel logs={logs} />
-      )}
+            <div className="print:hidden">
+              <DispatchPanel key={senior.senior_id} senior={senior} volunteers={volunteers} />
+            </div>
+            {latestLog ? (
+              <SituationReportCard
+                log={latestLog}
+                showExecutiveOnly={false}
+                keyContact={{ name: senior.key_contact_name, phone: senior.key_contact_phone }}
+                onRetryCall={() =>
+                  void navigate({ to: "/llamada", search: { sid: senior.senior_id } })
+                }
+              />
+            ) : (
+              <div className="rounded-3xl border bg-card p-6 text-xs text-muted-foreground">
+                Todavía no hay una llamada analizada para <strong>{senior.name}</strong>.
+              </div>
+            )}
+            {logs.length > 0 && (
+              <details className="rounded-3xl border bg-card px-5 py-3 shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-extrabold text-foreground select-none">
+                  <span>
+                    Ver resumen semanal para la familia ({logs.length}{" "}
+                    {logs.length === 1 ? "llamada" : "llamadas"})
+                  </span>
+                  <span className="text-xs font-bold text-primary">Desplegar</span>
+                </summary>
+                <div className="pt-3">
+                  <FamilyWeeklyDigest seniorName={senior.name} logs={logs} />
+                </div>
+              </details>
+            )}
+          </div>
+        ) : detailTab === "curva" ? (
+          <ClinicalTrajectoryChart seniorName={senior.name} logs={logs} />
+        ) : detailTab === "bitacora" ? (
+          <DossierTimelinePanel senior={senior} logs={logs} />
+        ) : (
+          <VeracityAuditPanel logs={logs} />
+        )}
+      </div>
 
-      <SeniorEditModal senior={senior} open={editOpen} onClose={() => setEditOpen(false)} />
+      <SeniorEditModal
+        key={senior.senior_id}
+        senior={senior}
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+      />
     </div>
   );
 }
@@ -1568,11 +1736,89 @@ function CensusTableView({
         </button>
       </div>
 
+      {/* Mobile stacked census cards */}
+      <div className="space-y-3 md:hidden">
+        {filtered.length === 0 ? (
+          <p className="rounded-3xl border bg-card p-6 text-center text-sm text-muted-foreground">
+            Sin resultados con los filtros actuales.
+          </p>
+        ) : (
+          filtered.map((r) => {
+            const { tier, label } = classifyUrgencyTier(r);
+            const chipTone =
+              tier === "critical"
+                ? "bg-destructive/15 text-destructive"
+                : tier === "preventive"
+                  ? "bg-amber-500/15 text-amber-800"
+                  : tier === "green"
+                    ? "bg-success/15 text-emerald-800"
+                    : "bg-muted text-muted-foreground";
+            const adherenciaHuman =
+              r.latest_adherencia === "CONFIRMADA"
+                ? "Confirmada"
+                : r.latest_adherencia === "DUDOSA"
+                  ? "Dudosa"
+                  : r.latest_adherencia === "OMITIDA"
+                    ? "Omitida"
+                    : r.latest_adherencia || "No evaluada";
+            return (
+              <article
+                key={r.senior_id}
+                className="space-y-2.5 rounded-3xl border bg-card p-4 shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-foreground">
+                      {r.name}
+                      {r.age ? `, ${r.age}` : ""}
+                    </p>
+                    <p className="text-xs tabular-nums text-muted-foreground">
+                      {r.neighborhood || "—"} · {r.phone || "Sin teléfono"}
+                    </p>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${chipTone}`}
+                  >
+                    {label}
+                  </span>
+                </div>
+                <p className="text-xs tabular-nums text-muted-foreground">
+                  UCLA: {r.latest_ucla_score ?? "—"} · GDS-5: {r.latest_yesavage_score ?? "—"} ·
+                  Adherencia: <strong className="text-foreground">{adherenciaHuman}</strong>
+                </p>
+                <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                  <button
+                    type="button"
+                    disabled={busyId === r.senior_id}
+                    onClick={() => void togglePause(r)}
+                    className={`inline-flex min-h-10 items-center justify-center gap-1 rounded-xl px-3 text-xs font-bold tabular-nums ${
+                      r.schedule_active
+                        ? "bg-primary/10 text-primary"
+                        : "bg-amber-500/15 text-amber-800"
+                    }`}
+                  >
+                    {r.schedule_active ? `Activa ${r.schedule_call_hour ?? 11}:00` : "En pausa"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onInspect(r.senior_id)}
+                    className="inline-flex min-h-10 items-center justify-center rounded-xl bg-secondary px-3 text-xs font-bold text-primary"
+                  >
+                    Abrir ficha
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop tabular census */}
       <div
         role="region"
         tabIndex={0}
         aria-label="Tabla de censo de personas mayores"
-        className="overflow-x-auto rounded-3xl border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="hidden overflow-x-auto rounded-3xl border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:block"
       >
         <table className="w-full text-left text-xs">
           <thead className="border-b bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
@@ -1645,14 +1891,20 @@ function CensusTableView({
                       {r.latest_riqueza_lexica !== null ? `${r.latest_riqueza_lexica}% léx.` : "—"}
                     </td>
                     <td className="px-3 py-3 text-[11px] font-semibold">
-                      {r.latest_adherencia || "No evaluada"}
+                      {r.latest_adherencia === "CONFIRMADA"
+                        ? "Confirmada"
+                        : r.latest_adherencia === "DUDOSA"
+                          ? "Dudosa"
+                          : r.latest_adherencia === "OMITIDA"
+                            ? "Omitida"
+                            : r.latest_adherencia || "No evaluada"}
                     </td>
                     <td className="px-3 py-3">
                       <button
                         type="button"
                         disabled={busyId === r.senior_id}
                         onClick={() => void togglePause(r)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${
+                        className={`inline-flex min-h-9 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                           r.schedule_active
                             ? "bg-primary/10 text-primary hover:bg-primary/15"
                             : "bg-amber-500/15 text-amber-800 hover:bg-amber-500/25"
@@ -1707,6 +1959,7 @@ function VolunteersNetworkView({
   const [phone, setPhone] = useState("");
   const [neighborhood, setNeighborhood] = useState("Chamberí");
   const [busyVol, setBusyVol] = useState(false);
+  const [busyVolId, setBusyVolId] = useState<string | null>(null);
 
   const [resName, setResName] = useState("");
   const [resSchedule, setResSchedule] = useState("");
@@ -1765,16 +2018,20 @@ function VolunteersNetworkView({
   }
 
   async function toggleAvailability(id: string, current: boolean, vName: string) {
+    if (busyVolId) return;
+    setBusyVolId(id);
     try {
-      const { error } = await supabase.rpc("console_upsert_volunteer", {
+      const { data, error } = await supabase.rpc("console_upsert_volunteer", {
         _id: id,
         _available: !current,
       });
-      if (error) throw error;
+      if (error || !data) throw error ?? new Error("Sin permiso");
       toast.success(`${vName}: ${!current ? "Disponible" : "En pausa"}`);
       await qc.invalidateQueries({ queryKey: ["console", "volunteers"] });
     } catch {
       toast.error("No se pudo cambiar la disponibilidad.");
+    } finally {
+      setBusyVolId(null);
     }
   }
 
@@ -1792,11 +2049,70 @@ function VolunteersNetworkView({
             </p>
           </div>
 
+          {/* Mobile stacked volunteers */}
+          <div className="space-y-2.5 md:hidden">
+            {volunteers.length === 0 ? (
+              <p className="rounded-2xl border p-6 text-center text-sm text-muted-foreground">
+                Todavía no hay voluntarios registrados.
+              </p>
+            ) : (
+              volunteers.map((v) => (
+                <article key={v.id} className="space-y-2 rounded-2xl border bg-background/60 p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-bold text-foreground">{v.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {v.neighborhood || "Chamberí"} ·{" "}
+                        {v.source === "profile" ? "App «Voy yo»" : "Directorio ONG"}
+                      </p>
+                    </div>
+                    {v.source === "directory" ? (
+                      <button
+                        type="button"
+                        disabled={busyVolId === v.id}
+                        onClick={() => void toggleAvailability(v.id, v.available, v.name)}
+                        className={`inline-flex min-h-9 shrink-0 items-center rounded-full px-3 text-xs font-bold disabled:opacity-50 ${
+                          v.available
+                            ? "bg-success/15 text-emerald-800"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {busyVolId === v.id
+                          ? "Guardando…"
+                          : v.available
+                            ? "Disponible"
+                            : "En pausa"}
+                      </button>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-success/15 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                        Activo app
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                    <span>
+                      En curso: <strong>{v.active_visits}</strong> · Visitas 30d:{" "}
+                      <strong className="text-primary">{v.completed_30d}</strong>
+                    </span>
+                    {v.phone && (
+                      <a
+                        href={`tel:${v.phone.replace(/[^\d+]/g, "")}`}
+                        className="font-mono font-bold text-primary hover:underline"
+                      >
+                        {v.phone}
+                      </a>
+                    )}
+                  </div>
+                </article>
+              ))
+            )}
+          </div>
+
           <div
             role="region"
             tabIndex={0}
             aria-label="Tabla de red comunitaria de voluntarios"
-            className="overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="hidden overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:block"
           >
             <table className="w-full text-left text-xs">
               <thead className="border-b bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
@@ -1856,14 +2172,19 @@ function VolunteersNetworkView({
                         {v.source === "directory" ? (
                           <button
                             type="button"
+                            disabled={busyVolId === v.id}
                             onClick={() => void toggleAvailability(v.id, v.available, v.name)}
-                            className={`inline-flex min-h-6 items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                            className={`inline-flex min-h-9 items-center rounded-full px-3 py-1 text-[11px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 ${
                               v.available
                                 ? "bg-success/15 text-emerald-800"
                                 : "bg-muted text-muted-foreground"
                             }`}
                           >
-                            {v.available ? "Disponible" : "En pausa"}
+                            {busyVolId === v.id
+                              ? "Guardando…"
+                              : v.available
+                                ? "Disponible"
+                                : "En pausa"}
                           </button>
                         ) : (
                           <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
@@ -2154,10 +2475,10 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
     <section className="rounded-3xl border bg-card p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-            <ShieldCheck className="size-4 text-primary" />
+          <h2 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
+            <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
             Pruebas de Eventos Webhook & Trazabilidad B2B
-          </h3>
+          </h2>
           <p className="text-[11px] text-muted-foreground">
             Dispara presets reales firmados con `X-OYE-Signature` (HMAC-SHA256) y audita cada
             entrega multi-tenant.
@@ -2266,15 +2587,16 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
       {/* Auditable Webhook Delivery History */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
             Historial Auditable de Entregas Webhook
-          </h4>
+          </h3>
           <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
             Últimas {deliveries.length} entregas
           </span>
         </div>
 
         <div
+          role="region"
           tabIndex={0}
           aria-label="Tabla de historial auditable de entregas webhook"
           className="overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -2313,7 +2635,11 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
                 <tr>
                   <td colSpan={6} className="px-4 py-6 text-center text-destructive font-semibold">
                     No se pudo cargar el historial de entregas.{" "}
-                    <button type="button" onClick={() => void refetch()} className="underline">
+                    <button
+                      type="button"
+                      onClick={() => void refetch()}
+                      className="inline-flex min-h-9 items-center rounded-lg px-2.5 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                       Reintentar
                     </button>
                   </td>

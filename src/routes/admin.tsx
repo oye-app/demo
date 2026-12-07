@@ -1,10 +1,31 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { BarChart3, Building2, Calculator, HandHeart, Inbox, LogOut, Plus, Settings, Smartphone, Trash2, Users } from "lucide-react";
+import {
+  BarChart3,
+  Building2,
+  Calculator,
+  HandHeart,
+  Inbox,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Settings,
+  Smartphone,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { activityStats } from "@/lib/stats";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
@@ -18,7 +39,10 @@ export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
       { title: "Administración · OYE" },
-      { name: "description", content: "Actualice los datos de las personas, los voluntarios y la organización." },
+      {
+        name: "description",
+        content: "Actualice los datos de las personas, los voluntarios y la organización.",
+      },
       { property: "og:title", content: "Administración · OYE" },
       { property: "og:description", content: "Panel de administración de OYE." },
       { property: "og:type", content: "website" },
@@ -30,36 +54,100 @@ export const Route = createFileRoute("/admin")({
 });
 
 const input =
-  "h-12 w-full rounded-xl border bg-card px-4 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring";
+  "h-12 w-full rounded-xl border bg-card px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function AdminSkeleton() {
+  return (
+    <div role="status" aria-label="Comprobando sesión de administración" className="space-y-4 py-6">
+      <span className="sr-only">Comprobando permisos de administración…</span>
+      <div className="h-8 w-56 max-w-full rounded-full bg-muted animate-pulse motion-reduce:animate-none" />
+      <div className="h-14 w-full rounded-2xl bg-muted/80 animate-pulse motion-reduce:animate-none" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div
+            key={i}
+            className="h-24 rounded-3xl bg-muted/70 animate-pulse motion-reduce:animate-none"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+async function resolveTenantOrgId(): Promise<string> {
+  const { data, error } = await supabase
+    .from("organizations")
+    .select("id")
+    .order("legacy_id", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error || !data?.id) {
+    throw new Error("No hay organización activa configurada.");
+  }
+  return data.id;
+}
 
 function Admin() {
+  const qc = useQueryClient();
   const { isDesktop } = useDeviceMode();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [adminCheck, setAdminCheck] = useState<{ userId: string; isAdmin: boolean } | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") setSession(s);
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED")
+        setSession(s);
     });
     return () => data.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (!session) return setIsAdmin(null);
-    supabase
-      .rpc("has_role", { _user_id: session.user.id, _role: "admin" })
-      .then(({ data }) => setIsAdmin(!!data));
+    if (!session) {
+      setAdminCheck(null);
+      return;
+    }
+    let cancelled = false;
+    setAdminCheck(null);
+    supabase.rpc("has_role", { _user_id: session.user.id, _role: "admin" }).then(
+      ({ data, error }) => {
+        if (!cancelled) {
+          setAdminCheck({ userId: session.user.id, isAdmin: !error && !!data });
+        }
+      },
+      () => {
+        if (!cancelled) setAdminCheck({ userId: session.user.id, isAdmin: false });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
   }, [session]);
 
+  async function handleSignOut() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+  }
+
+  const checkingAdmin = Boolean(session && adminCheck?.userId !== session.user.id);
+  const isAdmin = Boolean(session && adminCheck?.userId === session.user.id && adminCheck.isAdmin);
+
   return (
-    <div className={`mx-auto flex min-h-dvh flex-col px-5 py-4 ${isDesktop ? "max-w-6xl" : "max-w-2xl"}`}>
+    <div
+      className={`mx-auto flex min-h-dvh flex-col px-4 py-4 sm:px-5 ${isDesktop ? "max-w-6xl" : "max-w-2xl"}`}
+    >
       <Toaster position="top-center" />
-      <header className="flex flex-wrap min-h-12 items-center justify-between gap-3 border-b pb-3">
+      <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div className="flex items-center gap-3">
-          <Link to="/" className="text-primary"><OyeLogo /></Link>
+          <Link
+            to="/"
+            className="text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+          >
+            <OyeLogo />
+          </Link>
           {isDesktop && (
-            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[11px] font-extrabold text-primary">
+            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-extrabold text-primary">
               Administración del Sistema
             </span>
           )}
@@ -69,42 +157,50 @@ function Admin() {
             <>
               <Link
                 to="/consola"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-extrabold text-primary hover:bg-primary/15"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary/10 px-3 py-1.5 text-xs font-extrabold text-primary hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Building2 className="size-3.5" /> Consola ONG
+                <Building2 className="size-3.5" aria-hidden="true" /> Consola ONG
               </Link>
               <Link
                 to="/empresas"
-                className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-bold hover:bg-secondary"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-bold hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Calculator className="size-3.5 text-primary" /> Portal Empresas
+                <Calculator className="size-3.5 text-primary" aria-hidden="true" /> Portal Empresas
               </Link>
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-bold hover:bg-secondary"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-xs font-bold hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Smartphone className="size-3.5" /> Inicio OYE
+                <Smartphone className="size-3.5" aria-hidden="true" /> Inicio OYE
               </Link>
             </>
           )}
           <DeviceModeBadge compact />
           {session && (
             <button
-              onClick={() => supabase.auth.signOut()}
-              className="tap flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-secondary"
+              type="button"
+              onClick={() => void handleSignOut()}
+              className="tap flex min-h-10 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <LogOut className="size-4" /> Salir
+              <LogOut className="size-4" aria-hidden="true" /> Salir
             </button>
           )}
         </div>
       </header>
-      <main className="flex flex-1 flex-col pt-3">
-        {session === undefined ? null : !session ? (
+      <main className="flex flex-1 flex-col pt-4">
+        {session === undefined ? (
+          <AdminSkeleton />
+        ) : !session ? (
           <SignIn />
-        ) : isAdmin === null ? null : !isAdmin ? (
-          <Center title="Sin permiso" text="Su cuenta no es administradora. Pida acceso a la persona responsable." />
+        ) : checkingAdmin ? (
+          <AdminSkeleton />
+        ) : !isAdmin ? (
+          <Center
+            title="Sin permiso"
+            text="Su cuenta no es administradora. Pida acceso a la persona responsable."
+          />
         ) : (
-          <Editor />
+          <Editor key={session.user.id} />
         )}
       </main>
     </div>
@@ -113,9 +209,9 @@ function Admin() {
 
 function Center({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center text-center">
-      <h1 className="text-3xl font-extrabold">{title}</h1>
-      <p className="mt-2 max-w-sm text-muted-foreground">{text}</p>
+    <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
+      <h1 className="text-3xl font-extrabold text-balance">{title}</h1>
+      <p className="mt-2 max-w-sm text-pretty text-muted-foreground">{text}</p>
       {children}
     </div>
   );
@@ -129,35 +225,81 @@ function SignIn() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     setBusy(true);
-    const { error, data } =
-      mode === "in"
-        ? await supabase.auth.signInWithPassword({ email, password })
-        : await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/admin` } });
-    setBusy(false);
-    if (error) { toast.error("No se pudo entrar. Revise el correo y la contraseña."); return; }
-    if (mode === "up" && !data.session) toast.success("Le hemos enviado un correo para confirmar la cuenta.");
+    try {
+      const { error, data } =
+        mode === "in"
+          ? await supabase.auth.signInWithPassword({ email, password })
+          : await supabase.auth.signUp({
+              email,
+              password,
+              options: { emailRedirectTo: `${window.location.origin}/admin` },
+            });
+      if (error) {
+        toast.error("No se pudo entrar. Revise el correo y la contraseña.");
+        return;
+      }
+      if (mode === "up" && !data.session)
+        toast.success("Le hemos enviado un correo para confirmar la cuenta.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function social(provider: "google" | "lovable") {
-    const r = await lovable.auth.signInWithOAuth(provider, { redirect_uri: `${window.location.origin}/admin` });
+    const r = await lovable.auth.signInWithOAuth(provider, {
+      redirect_uri: `${window.location.origin}/admin`,
+    });
     if (r.error) toast.error("No se pudo entrar.");
   }
 
   return (
-    <Center title="Administración" text="Entre para actualizar personas, voluntarios y organización.">
+    <Center
+      title="Administración"
+      text="Entre para actualizar personas, voluntarios y organización."
+    >
       <div className="mt-8 w-full max-w-sm space-y-3 text-left">
-        <button type="button" className="lovable-auth-button w-full" onClick={() => social("lovable")}>
+        <button
+          type="button"
+          className="lovable-auth-button w-full"
+          onClick={() => social("lovable")}
+        >
           Continue with Lovable
         </button>
-        <BigButton tone="ghost" onClick={() => social("google")}>Continuar con Google</BigButton>
+        <BigButton type="button" tone="ghost" onClick={() => social("google")}>
+          Continuar con Google
+        </BigButton>
         <div className="py-1 text-center text-sm text-muted-foreground">o con su correo</div>
         <form onSubmit={submit} className="space-y-3">
-          <input className={input} type="email" required placeholder="Correo" aria-label="Correo" value={email} onChange={(e) => setEmail(e.target.value)} />
-          <input className={input} type="password" required minLength={6} placeholder="Contraseña" aria-label="Contraseña" value={password} onChange={(e) => setPassword(e.target.value)} />
-          <BigButton disabled={busy}>{mode === "in" ? "Entrar" : "Crear cuenta"}</BigButton>
+          <input
+            className={input}
+            type="email"
+            required
+            placeholder="Correo"
+            aria-label="Correo"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <input
+            className={input}
+            type="password"
+            required
+            minLength={6}
+            placeholder="Contraseña"
+            aria-label="Contraseña"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          <BigButton disabled={busy}>
+            {busy ? "Entrando…" : mode === "in" ? "Entrar" : "Crear cuenta"}
+          </BigButton>
         </form>
-        <button onClick={() => setMode(mode === "in" ? "up" : "in")} className={btn("quiet","sm")}>
+        <button
+          type="button"
+          onClick={() => setMode(mode === "in" ? "up" : "in")}
+          className={btn("quiet", "sm")}
+        >
           {mode === "in" ? "¿Primera vez? Crear cuenta" : "Ya tengo cuenta"}
         </button>
       </div>
@@ -172,8 +314,14 @@ function Editor() {
   const [tab, setTab] = useState<Tab>("resumen");
   const [pending, setPending] = useState(0);
   const refreshPending = () =>
-    supabase.from("referrals").select("id", { count: "exact", head: true }).eq("status", "pending").then(({ count }) => setPending(count ?? 0));
-  useEffect(() => { refreshPending(); }, [tab]);
+    supabase
+      .from("referrals")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending")
+      .then(({ count }) => setPending(count ?? 0));
+  useEffect(() => {
+    refreshPending();
+  }, [tab]);
   const tabs: [Tab, string, typeof BarChart3][] = [
     ["resumen", "Resumen", BarChart3],
     ["recomendaciones", "Nuevos", Inbox],
@@ -183,24 +331,56 @@ function Editor() {
   ];
   return (
     <>
-      <nav aria-label="Administración" role="tablist" className="sticky top-0 z-10 mt-2 grid grid-cols-5 gap-1 rounded-2xl bg-secondary p-1">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-extrabold tracking-tight text-balance">
+          Panel de administración
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Gestión de personas mayores, voluntariado y entidad.
+        </p>
+      </div>
+      <nav
+        aria-label="Administración"
+        role="tablist"
+        className="sticky top-0 z-10 mt-1 grid grid-cols-5 gap-1 rounded-2xl bg-secondary p-1"
+      >
         {tabs.map(([k, l, Icon]) => (
           <button
+            type="button"
             key={k}
+            id={`admin-tab-${k}`}
             role="tab"
             aria-selected={tab === k}
+            aria-controls="admin-tabpanel"
             onClick={() => setTab(k)}
-            className={`relative flex ${isDesktop ? "h-11 flex-row gap-2 text-xs" : "h-14 flex-col gap-0.5 text-[0.7rem]"} items-center justify-center rounded-xl font-bold transition ${tab === k ? "bg-card text-primary shadow-card" : "text-secondary-foreground"}`}
+            className={`relative flex min-w-0 ${isDesktop ? "h-11 flex-row gap-2 px-2 text-xs" : "h-14 flex-col gap-0.5 px-1 text-[11px]"} items-center justify-center rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tab === k ? "bg-card text-primary shadow-card" : "text-secondary-foreground hover:text-foreground"}`}
           >
-            <Icon className={isDesktop ? "size-4" : "size-5"} />
-            {l}
+            <Icon
+              className={isDesktop ? "size-4 shrink-0" : "size-5 shrink-0"}
+              aria-hidden="true"
+            />
+            {k === "voluntarios" ? (
+              <>
+                <span className="truncate sm:hidden">Equipo</span>
+                <span className="hidden truncate sm:inline">{l}</span>
+              </>
+            ) : (
+              <span className="truncate">{l}</span>
+            )}
             {k === "recomendaciones" && pending > 0 && (
-              <span className="absolute top-1 right-1.5 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] text-destructive-foreground">{pending}</span>
+              <span className="absolute top-1 right-1.5 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold tabular-nums text-destructive-foreground">
+                {pending}
+              </span>
             )}
           </button>
         ))}
       </nav>
-      <div className="mt-5 flex-1 pb-6">
+      <div
+        id="admin-tabpanel"
+        role="tabpanel"
+        aria-labelledby={`admin-tab-${tab}`}
+        className="mt-5 flex-1 pb-6"
+      >
         {tab === "resumen" && <Summary go={setTab} />}
         {tab === "recomendaciones" && <Referrals onChange={refreshPending} />}
         {tab === "personas" && (
@@ -224,58 +404,166 @@ function Editor() {
 type Mood = "bien" | "bajo" | "no_contesta";
 const MOODS: { key: Mood; label: string; dot: string; chip: string }[] = [
   { key: "bien", label: "Bien", dot: "bg-success", chip: "bg-success text-success-foreground" },
-  { key: "bajo", label: "Ánimo bajo", dot: "bg-warning", chip: "bg-warning text-warning-foreground" },
-  { key: "no_contesta", label: "No contesta", dot: "bg-destructive", chip: "bg-destructive text-destructive-foreground" },
+  {
+    key: "bajo",
+    label: "Ánimo bajo",
+    dot: "bg-warning",
+    chip: "bg-amber-100 text-amber-950 border border-amber-300",
+  },
+  {
+    key: "no_contesta",
+    label: "No contesta",
+    dot: "bg-destructive",
+    chip: "bg-destructive text-destructive-foreground",
+  },
 ];
-const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+const startOfToday = () => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
 
 function Summary({ go }: { go: (t: Tab) => void }) {
   const [hideDemo, setHideDemo] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [data, setData] = useState<{
     seniors: { id: string; name: string; active: boolean; is_demo?: boolean }[];
     volunteers: number;
     checks: { senior_id: string; mood: Mood; created_at: string }[];
-    refs: { status: string; kind: string; referrer_name: string; referrer_code: string; via_code: string }[];
+    refs: {
+      status: string;
+      kind: string;
+      referrer_name: string;
+      referrer_code: string;
+      via_code: string;
+    }[];
     alerts: { status: string; created_at: string }[];
   } | null>(null);
 
-  useEffect(() => {
-    const since = new Date(Date.now() - 6 * 864e5); since.setHours(0, 0, 0, 0);
+  function loadSummary() {
+    setLoadError(false);
+    const since = new Date(Date.now() - 6 * 864e5);
+    since.setHours(0, 0, 0, 0);
     Promise.all([
       supabase.from("seniors").select("id, name, active, is_demo"),
-      supabase.from("volunteers").select("id", { count: "exact", head: true }).eq("available", true),
-      supabase.from("check_ins").select("senior_id, mood, created_at").gte("created_at", since.toISOString()).order("created_at", { ascending: false }),
+      supabase
+        .from("volunteers")
+        .select("id", { count: "exact", head: true })
+        .eq("available", true),
+      supabase
+        .from("check_ins")
+        .select("senior_id, mood, created_at")
+        .gte("created_at", since.toISOString())
+        .order("created_at", { ascending: false }),
       supabase.from("referrals").select("status, kind, referrer_name, referrer_code, via_code"),
-      supabase.from("alerts").select("status, created_at").order("created_at", { ascending: false }).limit(1000),
-    ]).then(([s, v, c, r, al]) =>
-      setData({ seniors: s.data ?? [], volunteers: v.count ?? 0, checks: (c.data ?? []) as never, refs: r.data ?? [], alerts: al.data ?? [] }),
-    );
+      supabase
+        .from("alerts")
+        .select("status, created_at")
+        .order("created_at", { ascending: false })
+        .limit(1000),
+    ])
+      .then(([s, v, c, r, al]) => {
+        if (s.error || v.error || c.error || r.error || al.error) {
+          setLoadError(true);
+          return;
+        }
+        setData({
+          seniors: s.data ?? [],
+          volunteers: v.count ?? 0,
+          checks: (c.data ?? []) as never,
+          refs: r.data ?? [],
+          alerts: al.data ?? [],
+        });
+      })
+      .catch(() => setLoadError(true));
+  }
+
+  useEffect(() => {
+    loadSummary();
   }, []);
 
-  if (!data) return <p className="py-10 text-center text-muted-foreground">Cargando…</p>;
+  if (loadError) {
+    return (
+      <div
+        role="alert"
+        className="space-y-3 rounded-3xl border border-destructive/30 bg-card p-6 text-center shadow-card"
+      >
+        <p className="font-bold text-foreground">No se pudo cargar el resumen.</p>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={loadSummary}
+          className="min-h-10 rounded-xl"
+        >
+          <RefreshCw className="size-4" aria-hidden="true" /> Reintentar
+        </Button>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div role="status" aria-label="Cargando resumen" className="space-y-4">
+        <span className="sr-only">Cargando métricas de administración…</span>
+        <div className="h-44 rounded-3xl bg-muted/80 animate-pulse motion-reduce:animate-none" />
+        <div className="grid grid-cols-2 gap-2.5">
+          {[0, 1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="h-24 rounded-2xl bg-muted/70 animate-pulse motion-reduce:animate-none"
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   const hasReal = data.seniors.some((s) => s.is_demo === false);
-  const visibleSeniors = hasReal && hideDemo ? data.seniors.filter((s) => s.is_demo === false) : data.seniors;
+  const visibleSeniors =
+    hasReal && hideDemo ? data.seniors.filter((s) => s.is_demo === false) : data.seniors;
   const active = visibleSeniors.filter((s) => s.active);
   const today = startOfToday().getTime();
   const latestToday = new Map<string, Mood>();
-  for (const c of data.checks) if (new Date(c.created_at).getTime() >= today && !latestToday.has(c.senior_id)) latestToday.set(c.senior_id, c.mood);
-  const attention = active.filter((s) => { const m = latestToday.get(s.id); return m === "bajo" || m === "no_contesta"; });
+  for (const c of data.checks)
+    if (new Date(c.created_at).getTime() >= today && !latestToday.has(c.senior_id))
+      latestToday.set(c.senior_id, c.mood);
+  const attention = active.filter((s) => {
+    const m = latestToday.get(s.id);
+    return m === "bajo" || m === "no_contesta";
+  });
   const notCalled = active.filter((s) => !latestToday.has(s.id)).length;
   const pending = data.refs.filter((r) => r.status === "pending").length;
   const accepted = data.refs.filter((r) => r.status === "accepted").length;
 
   const days = Array.from({ length: 7 }, (_, i) => {
-    const d = startOfToday(); d.setDate(d.getDate() - (6 - i));
+    const d = startOfToday();
+    d.setDate(d.getDate() - (6 - i));
     const end = d.getTime() + 864e5;
-    const dayChecks = data.checks.filter((c) => { const t = new Date(c.created_at).getTime(); return t >= d.getTime() && t < end; });
-    return { label: d.toLocaleDateString("es-ES", { weekday: "narrow" }), counts: MOODS.map((m) => dayChecks.filter((c) => c.mood === m.key).length) };
+    const dayChecks = data.checks.filter((c) => {
+      const t = new Date(c.created_at).getTime();
+      return t >= d.getTime() && t < end;
+    });
+    return {
+      label: d.toLocaleDateString("es-ES", { weekday: "narrow" }),
+      counts: MOODS.map((m) => dayChecks.filter((c) => c.mood === m.key).length),
+    };
   });
   const max = Math.max(1, ...days.map((d) => d.counts.reduce((a, b) => a + b, 0)));
 
   const byCode = new Map<string, { name: string; n: number }>();
-  for (const r of data.refs) if (r.referrer_code) { const e = byCode.get(r.referrer_code) ?? { name: "", n: 0 }; if (r.referrer_name) e.name = r.referrer_name; byCode.set(r.referrer_code, e); }
-  for (const r of data.refs) { const code = r.via_code || r.referrer_code; if (!code) continue; const e = byCode.get(code) ?? { name: "", n: 0 }; e.n++; byCode.set(code, e); }
+  for (const r of data.refs)
+    if (r.referrer_code) {
+      const e = byCode.get(r.referrer_code) ?? { name: "", n: 0 };
+      if (r.referrer_name) e.name = r.referrer_name;
+      byCode.set(r.referrer_code, e);
+    }
+  for (const r of data.refs) {
+    const code = r.via_code || r.referrer_code;
+    if (!code) continue;
+    const e = byCode.get(code) ?? { name: "", n: 0 };
+    e.n++;
+    byCode.set(code, e);
+  }
   const top = [...byCode.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 3);
 
   const stats: [string, string | number, Tab][] = [
@@ -296,26 +584,40 @@ function Summary({ go }: { go: (t: Tab) => void }) {
             <button
               type="button"
               onClick={() => setHideDemo((v) => !v)}
-              className="rounded-full border bg-secondary px-3 py-1 text-[11px] font-bold text-primary hover:bg-secondary/80"
+              className="min-h-10 rounded-full border bg-secondary px-3 py-1.5 text-xs font-bold text-primary hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {hideDemo ? "Mostrando solo reales (ver demo)" : "Incluyendo registros demo (filtrar reales)"}
+              {hideDemo
+                ? "Mostrando solo reales (ver demo)"
+                : "Incluyendo registros demo (filtrar reales)"}
             </button>
           )}
         </div>
-        <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-          {[["Llamadas", act.calls, `${act.callsToday} hoy`], ["Visitas hechas", act.visits, `${act.visitsToday} hoy`], ["Recomendaciones", act.refs, `${act.refsAccepted} dadas de alta`]].map(([l, n, sub]) => (
+        <div className="mt-3 grid grid-cols-1 gap-2 text-center min-[360px]:grid-cols-3">
+          {[
+            ["Llamadas", act.calls, `${act.callsToday} hoy`],
+            ["Visitas hechas", act.visits, `${act.visitsToday} hoy`],
+            ["Recomendaciones", act.refs, `${act.refsAccepted} dadas de alta`],
+          ].map(([l, n, sub]) => (
             <div key={l as string} className="rounded-2xl bg-secondary p-3">
-              <p className="text-2xl font-extrabold text-primary">{n}</p>
+              <p className="text-2xl font-extrabold tabular-nums text-primary">{n}</p>
               <p className="text-xs font-semibold">{l}</p>
-              <p className="text-[0.65rem] text-muted-foreground">{sub}</p>
+              <p className="text-xs tabular-nums text-muted-foreground">{sub}</p>
             </div>
           ))}
         </div>
         <h3 className="mt-4 text-sm font-bold text-muted-foreground">Pendiente</h3>
-        <ul className="mt-2 grid grid-cols-3 gap-2 text-center">
-          {[["Sin atender", act.open, true], ["En camino", act.onTheWay, false], ["Recomend. por revisar", act.refsPending, false]].map(([l, n, hot]) => (
+        <ul className="mt-2 grid grid-cols-1 gap-2 text-center min-[360px]:grid-cols-3">
+          {[
+            ["Sin atender", act.open, true],
+            ["En camino", act.onTheWay, false],
+            ["Recomend. por revisar", act.refsPending, false],
+          ].map(([l, n, hot]) => (
             <li key={l as string} className="rounded-2xl border p-3">
-              <p className={`text-2xl font-extrabold ${hot && (n as number) > 0 ? "text-destructive" : "text-foreground"}`}>{n as number}</p>
+              <p
+                className={`text-2xl font-extrabold tabular-nums ${hot && (n as number) > 0 ? "text-destructive" : "text-foreground"}`}
+              >
+                {n as number}
+              </p>
               <p className="text-xs text-muted-foreground">{l as string}</p>
             </li>
           ))}
@@ -323,8 +625,13 @@ function Summary({ go }: { go: (t: Tab) => void }) {
       </section>
       <div className="grid grid-cols-2 gap-2.5">
         {stats.map(([l, n, t]) => (
-          <button key={l} onClick={() => go(t)} className="tap rounded-2xl bg-card p-4 text-left shadow-card hover:bg-secondary">
-            <p className="text-3xl font-extrabold text-primary">{n}</p>
+          <button
+            type="button"
+            key={l}
+            onClick={() => go(t)}
+            className="tap rounded-2xl bg-card p-4 text-left shadow-card hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <p className="text-3xl font-extrabold tabular-nums text-primary">{n}</p>
             <p className="text-sm text-muted-foreground">{l}</p>
           </button>
         ))}
@@ -336,28 +643,48 @@ function Summary({ go }: { go: (t: Tab) => void }) {
           <p className="mt-1 text-sm text-muted-foreground">Nadie, por ahora. ¡Buen día!</p>
         ) : (
           <ul className="mt-3 space-y-2">
-            {attention.map((s) => { const m = MOODS.find((x) => x.key === latestToday.get(s.id))!; return (
-              <li key={s.id} className="flex items-center justify-between gap-3">
-                <span className="font-semibold">{s.name}</span>
-                <span className={`rounded-full px-3 py-1 text-xs font-bold ${m.chip}`}>{m.label}</span>
-              </li>
-            ); })}
+            {attention.map((s) => {
+              const m = MOODS.find((x) => x.key === latestToday.get(s.id))!;
+              return (
+                <li key={s.id} className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">{s.name}</span>
+                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${m.chip}`}>
+                    {m.label}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
 
       <section className="rounded-3xl bg-card p-5 shadow-card">
-        <div className="flex items-baseline justify-between">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-bold">Cómo están · 7 días</h2>
-          <span className="flex gap-3 text-xs text-muted-foreground">
-            {MOODS.map((m) => <span key={m.key} className="flex items-center gap-1"><span className={`size-2 rounded-full ${m.dot}`} />{m.label}</span>)}
+          <span className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {MOODS.map((m) => (
+              <span key={m.key} className="flex items-center gap-1">
+                <span className={`size-2 rounded-full ${m.dot}`} />
+                {m.label}
+              </span>
+            ))}
           </span>
         </div>
-        <div className="mt-4 flex h-28 items-end gap-2" role="img" aria-label="Estado de ánimo de los últimos 7 días">
+        <div
+          className="mt-4 flex h-28 items-end gap-2"
+          role="img"
+          aria-label="Estado de ánimo de los últimos 7 días"
+        >
           {days.map((d, i) => (
             <div key={i} className="flex flex-1 flex-col items-center gap-1">
               <div className="flex w-full flex-1 flex-col-reverse overflow-hidden rounded-lg bg-muted">
-                {d.counts.map((c, j) => <div key={j} className={MOODS[j]!.dot} style={{ height: `${(c / max) * 100}%` }} />)}
+                {d.counts.map((c, j) => (
+                  <div
+                    key={j}
+                    className={MOODS[j]!.dot}
+                    style={{ height: `${(c / max) * 100}%` }}
+                  />
+                ))}
               </div>
               <span className="text-xs text-muted-foreground">{d.label}</span>
             </div>
@@ -368,11 +695,15 @@ function Summary({ go }: { go: (t: Tab) => void }) {
       <section className="rounded-3xl bg-card p-5 shadow-card">
         <h2 className="font-bold">Vecinos que más recomiendan</h2>
         <p className="text-sm text-muted-foreground">{accepted} recomendaciones ya acompañadas</p>
-        {top.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Aún no hay recomendaciones.</p> : (
+        {top.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">Aún no hay recomendaciones.</p>
+        ) : (
           <ol className="mt-3 space-y-2">
             {top.map(([code, e], i) => (
               <li key={code} className="flex items-center gap-3">
-                <span className="grid size-7 place-items-center rounded-full bg-secondary text-sm font-bold text-primary">{i + 1}</span>
+                <span className="grid size-7 place-items-center rounded-full bg-secondary text-sm font-bold text-primary">
+                  {i + 1}
+                </span>
                 <span className="flex-1 font-semibold">{e.name || `Vecino ${code}`}</span>
                 <span className="text-sm text-muted-foreground">{e.n}</span>
               </li>
@@ -384,82 +715,231 @@ function Summary({ go }: { go: (t: Tab) => void }) {
   );
 }
 
-type Ref = { id: string; kind: string; relation: string; person_name: string; person_age: number | null; person_phone: string; neighborhood: string; referrer_name: string; referrer_phone: string; status: string; created_at: string };
+type Ref = {
+  id: string;
+  kind: string;
+  relation: string;
+  person_name: string;
+  person_age: number | null;
+  person_phone: string;
+  neighborhood: string;
+  referrer_name: string;
+  referrer_phone: string;
+  status: string;
+  created_at: string;
+};
 
 function Referrals({ onChange }: { onChange: () => void }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<Ref[]>([]);
   const [show, setShow] = useState<"pending" | "all">("pending");
-  async function load() {
-    let q = supabase.from("referrals").select("*").order("created_at", { ascending: false });
-    if (show === "pending") q = q.eq("status", "pending");
-    const { data } = await q;
-    setRows((data ?? []) as Ref[]);
-  }
-  useEffect(() => { load(); }, [show]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmAccept, setConfirmAccept] = useState<Ref | null>(null);
+  const reqRef = useRef(0);
 
-  async function resolveDefaultOrgId(): Promise<string | null> {
-    const { data } = await supabase
-      .from("organizations")
-      .select("id")
-      .order("legacy_id", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    return data?.id ?? null;
-  }
+  const load = useCallback(async () => {
+    const reqId = ++reqRef.current;
+    setLoading(true);
+    try {
+      let q = supabase.from("referrals").select("*").order("created_at", { ascending: false });
+      if (show === "pending") q = q.eq("status", "pending");
+      const { data, error } = await q;
+      if (reqId !== reqRef.current) return;
+      if (error) {
+        toast.error("No se pudieron cargar las recomendaciones.");
+        return;
+      }
+      setRows((data ?? []) as Ref[]);
+    } finally {
+      if (reqId === reqRef.current) setLoading(false);
+    }
+  }, [show]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
 
   async function accept(r: Ref) {
-    const orgId = await resolveDefaultOrgId();
-    const ins =
-      r.kind === "senior"
-        ? await supabase.from("seniors").insert({ name: r.person_name, age: r.person_age, phone: r.person_phone, org_id: orgId, is_demo: false, consent_at: new Date().toISOString(), consent_by: "admin_referral", consent_version: "rgpd-v1", family_contact: [r.referrer_name, r.referrer_phone].filter(Boolean).join(" · "), notes: r.relation ? `Recomendado: ${r.relation}` : "" })
-        : await supabase.from("volunteers").insert({ name: r.person_name, phone: r.person_phone, neighborhood: r.neighborhood, org_id: orgId, is_demo: false });
-    if (ins.error) { toast.error("No se pudo dar de alta."); return; }
-    await supabase.from("referrals").update({ status: "accepted" }).eq("id", r.id);
-    toast.success(r.kind === "senior" ? `${r.person_name} ya recibe llamadas` : `${r.person_name} ya es voluntario`);
-    qc.invalidateQueries({ queryKey: ["public-data"] });
-    load(); onChange();
+    if (busyId) return;
+    setBusyId(r.id);
+    try {
+      const orgId = await resolveTenantOrgId();
+      const ins =
+        r.kind === "senior"
+          ? await supabase.from("seniors").insert({
+              name: r.person_name,
+              age: r.person_age,
+              phone: r.person_phone,
+              org_id: orgId,
+              is_demo: false,
+              consent_at: new Date().toISOString(),
+              consent_by: "admin_referral",
+              consent_version: "rgpd-v1",
+              family_contact: [r.referrer_name, r.referrer_phone].filter(Boolean).join(" · "),
+              notes: r.relation ? `Recomendado: ${r.relation}` : "",
+            })
+          : await supabase.from("volunteers").insert({
+              name: r.person_name,
+              phone: r.person_phone,
+              neighborhood: r.neighborhood,
+              org_id: orgId,
+              is_demo: false,
+            });
+      if (ins.error) {
+        toast.error("No se pudo dar de alta.");
+        return;
+      }
+      const { error: updErr } = await supabase
+        .from("referrals")
+        .update({ status: "accepted" })
+        .eq("id", r.id);
+      if (updErr) {
+        toast.error("Alta creada, pero no se pudo actualizar el estado de la recomendación.");
+        await load();
+        onChange();
+        return;
+      }
+      setConfirmAccept(null);
+      toast.success(
+        r.kind === "senior"
+          ? `${r.person_name} ya recibe llamadas`
+          : `${r.person_name} ya es voluntario`,
+      );
+      qc.invalidateQueries({ queryKey: ["public-data"] });
+      await load();
+      onChange();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo dar de alta.");
+    } finally {
+      setBusyId(null);
+    }
   }
   async function dismiss(r: Ref) {
-    await supabase.from("referrals").update({ status: "dismissed" }).eq("id", r.id);
-    load(); onChange();
+    if (busyId) return;
+    setBusyId(r.id);
+    try {
+      const { error } = await supabase
+        .from("referrals")
+        .update({ status: "dismissed" })
+        .eq("id", r.id);
+      if (error) {
+        toast.error("No se pudo descartar.");
+        return;
+      }
+      await load();
+      onChange();
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
     <div className="space-y-3">
       <div className="flex gap-2">
         {(["pending", "all"] as const).map((s) => (
-          <button key={s} onClick={() => setShow(s)} className={`tap h-10 shrink-0 rounded-full px-4 text-sm font-semibold ${show === s ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-card"}`}>
+          <button
+            type="button"
+            key={s}
+            aria-pressed={show === s}
+            onClick={() => setShow(s)}
+            className={`tap h-10 shrink-0 rounded-full px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${show === s ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-card"}`}
+          >
             {s === "pending" ? "Por revisar" : "Todas"}
           </button>
         ))}
       </div>
-      {rows.length === 0 && <p className="py-10 text-center text-muted-foreground">No hay recomendaciones por revisar.</p>}
+      {loading && rows.length === 0 ? (
+        <div role="status" className="space-y-3">
+          <span className="sr-only">Cargando recomendaciones…</span>
+          <div className="h-28 rounded-3xl bg-muted/70 animate-pulse motion-reduce:animate-none" />
+        </div>
+      ) : rows.length === 0 ? (
+        <p className="py-10 text-center text-muted-foreground">
+          No hay recomendaciones por revisar.
+        </p>
+      ) : null}
       {rows.map((r) => (
         <article key={r.id} className="rounded-3xl bg-card p-5 shadow-card">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs font-semibold tracking-wide text-primary uppercase">{r.kind === "senior" ? "Persona mayor" : "Voluntario"}</p>
-              <h3 className="text-xl font-extrabold">{r.person_name}{r.person_age ? `, ${r.person_age}` : ""}</h3>
-              <p className="text-sm text-muted-foreground">
-                {r.person_phone}{r.neighborhood ? ` · ${r.neighborhood}` : ""}
+              <p className="text-xs font-semibold tracking-wide text-primary uppercase">
+                {r.kind === "senior" ? "Persona mayor" : "Voluntario"}
+              </p>
+              <h2 className="text-xl font-extrabold">
+                {r.person_name}
+                {r.person_age ? `, ${r.person_age}` : ""}
+              </h2>
+              <p className="text-sm tabular-nums text-muted-foreground">
+                {r.person_phone}
+                {r.neighborhood ? ` · ${r.neighborhood}` : ""}
               </p>
               {r.kind === "senior" && r.referrer_name && (
-                <p className="mt-1 text-sm">Lo recomienda <strong>{r.referrer_name}</strong>{r.relation ? ` (${r.relation.toLowerCase()})` : ""}{r.referrer_phone ? ` · ${r.referrer_phone}` : ""}</p>
+                <p className="mt-1 text-sm">
+                  Lo recomienda <strong>{r.referrer_name}</strong>
+                  {r.relation ? ` (${r.relation.toLowerCase()})` : ""}
+                  {r.referrer_phone ? ` · ${r.referrer_phone}` : ""}
+                </p>
               )}
             </div>
-            <span className="shrink-0 text-xs text-muted-foreground">{new Date(r.created_at).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+              {new Date(r.created_at).toLocaleDateString("es-ES", {
+                day: "numeric",
+                month: "short",
+              })}
+            </span>
           </div>
           {r.status === "pending" ? (
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button onClick={() => accept(r)} className={btn("primary","sm")}>Dar de alta</button>
-              <button onClick={() => dismiss(r)} className={btn("ghost","sm")}>Descartar</button>
+            <div className="mt-4 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+              <button
+                type="button"
+                disabled={busyId === r.id}
+                onClick={() => (r.kind === "senior" ? setConfirmAccept(r) : void accept(r))}
+                className={btn("primary", "sm")}
+              >
+                {busyId === r.id ? "Procesando…" : "Dar de alta"}
+              </button>
+              <button
+                type="button"
+                disabled={busyId === r.id}
+                onClick={() => dismiss(r)}
+                className={btn("ghost", "sm")}
+              >
+                Descartar
+              </button>
             </div>
           ) : (
-            <p className="mt-3 text-sm font-semibold text-muted-foreground">{r.status === "accepted" ? "Dado de alta" : "Descartado"}</p>
+            <p className="mt-3 text-sm font-semibold text-muted-foreground">
+              {r.status === "accepted" ? "Dado de alta" : "Descartado"}
+            </p>
           )}
         </article>
       ))}
+      <AlertDialog
+        open={!!confirmAccept}
+        onOpenChange={(open) => {
+          if (!open && !busyId) setConfirmAccept(null);
+        }}
+      >
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+          <AlertDialogTitle>Confirmar consentimiento RGPD Art. 9.2(a)</AlertDialogTitle>
+          <AlertDialogDescription>
+            Antes de dar de alta a {confirmAccept?.person_name} y activar las llamadas diarias,
+            confirma que la persona mayor o su representante legal ha otorgado consentimiento
+            explícito e informado.
+          </AlertDialogDescription>
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+            <AlertDialogCancel disabled={!!busyId}>Cancelar</AlertDialogCancel>
+            <Button
+              type="button"
+              disabled={!!busyId}
+              onClick={() => confirmAccept && void accept(confirmAccept)}
+            >
+              {busyId ? "Activando…" : "Confirmar y dar de alta"}
+            </Button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -484,77 +964,154 @@ const fields: Record<"seniors" | "volunteers", Field[]> = {
   ],
 };
 
-type Row = { id: string; name: string; age?: number | null; phone?: string; is_demo?: boolean; [k: string]: unknown };
+type Row = {
+  id: string;
+  name: string;
+  age?: number | null;
+  phone?: string;
+  is_demo?: boolean;
+  [k: string]: unknown;
+};
 
 function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<Row[]>([]);
   const [hideDemo, setHideDemo] = useState(true);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<Row | null>(null);
+  const [busy, setBusy] = useState(false);
   const [moods, setMoods] = useState<Record<string, Mood>>({});
+  const reqRef = useRef(0);
 
-  async function load() {
-    const { data } = await supabase.from(kind).select("*").order("created_at");
+  const load = useCallback(async () => {
+    const reqId = ++reqRef.current;
+    const { data, error } = await supabase.from(kind).select("*").order("created_at");
+    if (reqId !== reqRef.current) return;
+    if (error) {
+      toast.error("No se pudo cargar la lista.");
+      return;
+    }
     setRows((data ?? []) as Row[]);
     if (kind === "seniors") {
-      const { data: c } = await supabase.from("check_ins").select("senior_id, mood").gte("created_at", startOfToday().toISOString()).order("created_at");
+      const { data: c, error: cErr } = await supabase
+        .from("check_ins")
+        .select("senior_id, mood")
+        .gte("created_at", startOfToday().toISOString())
+        .order("created_at");
+      if (reqId !== reqRef.current || cErr) return;
       const m: Record<string, Mood> = {};
       for (const x of c ?? []) m[x.senior_id] = x.mood as Mood;
       setMoods(m);
+    } else {
+      setMoods({});
     }
-  }
+  }, [kind]);
 
   async function logMood(id: string, mood: Mood) {
+    const prev = moods[id];
     setMoods((m) => ({ ...m, [id]: mood }));
-    const { error } = await supabase.from("check_ins").insert({ senior_id: id, mood });
-    if (error) toast.error("No se pudo registrar.");
+    try {
+      const { error } = await supabase.from("check_ins").insert({ senior_id: id, mood });
+      if (error) throw error;
+    } catch {
+      setMoods((m) => {
+        const next = { ...m };
+        if (prev === undefined) delete next[id];
+        else next[id] = prev;
+        return next;
+      });
+      toast.error("No se pudo registrar.");
+    }
   }
-  useEffect(() => { load(); setEditing(null); }, [kind]);
+  useEffect(() => {
+    setRows([]);
+    setEditing(null);
+    void load();
+  }, [load]);
 
   async function save(values: Record<string, unknown>) {
-    let payload = values;
-    if (editing === "new") {
-      const { data: orgRow } = await supabase
-        .from("organizations")
-        .select("id")
-        .order("legacy_id", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      payload = {
-        ...values,
-        org_id: orgRow?.id ?? null,
-        is_demo: false,
-        ...(kind === "seniors"
-          ? {
-              consent_at: new Date().toISOString(),
-              consent_by: "admin_manual",
-              consent_version: "rgpd-v1",
-            }
-          : {}),
-      };
+    if (busy) return;
+    setBusy(true);
+    try {
+      let payload = values;
+      if (editing === "new") {
+        const orgId = await resolveTenantOrgId();
+        payload = {
+          ...values,
+          org_id: orgId,
+          is_demo: false,
+          ...(kind === "seniors"
+            ? {
+                consent_at: new Date().toISOString(),
+                consent_by: "admin_manual",
+                consent_version: "rgpd-v1",
+              }
+            : {}),
+        };
+      }
+      const { error } =
+        editing === "new"
+          ? await supabase.from(kind).insert(payload as never)
+          : await supabase
+              .from(kind)
+              .update(payload as never)
+              .eq("id", (editing as Row).id);
+      if (error) {
+        toast.error("No se pudo guardar. Revise los datos.");
+        return;
+      }
+      toast.success("Guardado");
+      setEditing(null);
+      qc.invalidateQueries({ queryKey: ["public-data"] });
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo guardar.");
+    } finally {
+      setBusy(false);
     }
-    const { error } =
-      editing === "new"
-        ? await supabase.from(kind).insert(payload as never)
-        : await supabase.from(kind).update(payload as never).eq("id", (editing as Row).id);
-    if (error) { toast.error("No se pudo guardar. Revise los datos."); return; }
-    toast.success("Guardado");
-    setEditing(null);
-    qc.invalidateQueries({ queryKey: ["public-data"] });
-    load();
   }
 
-  async function remove(row: Row) {
-    if (!confirm(`¿Borrar a ${row.name}?`)) return;
-    const { error } = await supabase.from(kind).delete().eq("id", row.id);
-    if (error) { toast.error("No se pudo borrar."); return; }
-    toast.success("Borrado");
-    qc.invalidateQueries({ queryKey: ["public-data"] });
-    load();
+  async function confirmDestroy() {
+    if (!confirmRemove || busy) return;
+    setBusy(true);
+    try {
+      if (kind === "seniors") {
+        const { error } = await supabase.rpc(
+          "erase_senior_rgpd_data" as never,
+          { _senior_id: confirmRemove.id } as never,
+        );
+        if (error) {
+          toast.error("No se pudo completar la supresión RGPD.");
+          return;
+        }
+        toast.success("Historial y ficha suprimidos (RGPD Art. 17)");
+      } else {
+        const { error } = await supabase.from(kind).delete().eq("id", confirmRemove.id);
+        if (error) {
+          toast.error("No se pudo borrar.");
+          return;
+        }
+        toast.success("Borrado");
+      }
+      setConfirmRemove(null);
+      qc.invalidateQueries({ queryKey: ["public-data"] });
+      await load();
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (editing) {
-    return <RowForm fields={fields[kind]} initial={editing === "new" ? null : editing} onCancel={() => setEditing(null)} onSave={save} />;
+    return (
+      <RowForm
+        fields={fields[kind]}
+        kind={kind}
+        initial={editing === "new" ? null : editing}
+        busy={busy}
+        onCancel={() => setEditing(null)}
+        onSave={save}
+      />
+    );
   }
 
   const activeKey = kind === "seniors" ? "active" : "available";
@@ -563,66 +1120,164 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {kind === "seniors" && <p className="text-sm text-muted-foreground">Toque un color para anotar su ánimo de hoy.</p>}
+        {kind === "seniors" && (
+          <p className="text-sm text-muted-foreground">
+            Toque un color para anotar su ánimo de hoy.
+          </p>
+        )}
         {hasReal && (
           <button
             type="button"
             onClick={() => setHideDemo((v) => !v)}
-            className="rounded-full border bg-secondary px-3 py-1 text-[11px] font-bold text-primary hover:bg-secondary/80"
+            className="min-h-10 rounded-full border bg-secondary px-3 py-1.5 text-xs font-bold text-primary hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {hideDemo ? "Solo reales (mostrar demo)" : "Incluyendo demo (solo reales)"}
           </button>
         )}
       </div>
-      <BigButton onClick={() => setEditing("new")}>
-        <Plus className="size-5" /> {kind === "seniors" ? "Añadir persona" : "Añadir voluntario"}
+      <BigButton type="button" onClick={() => setEditing("new")}>
+        <Plus className="size-5" aria-hidden="true" />{" "}
+        {kind === "seniors" ? "Añadir persona" : "Añadir voluntario"}
       </BigButton>
-      {displayedRows.length === 0 && <p className="py-8 text-center text-muted-foreground">Todavía no hay nadie.</p>}
+      {displayedRows.length === 0 && (
+        <p className="py-8 text-center text-muted-foreground">Todavía no hay nadie.</p>
+      )}
       <ul className="divide-y rounded-3xl bg-card shadow-card">
         {displayedRows.map((r) => (
-          <li key={r.id} className="flex items-center gap-2 px-4 py-3">
-            <button onClick={() => setEditing(r)} className="min-w-0 flex-1 text-left">
+          <li key={r.id} className="flex flex-wrap items-center gap-2 px-4 py-3 sm:flex-nowrap">
+            <button
+              type="button"
+              onClick={() => setEditing(r)}
+              className="min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+            >
               <span className="flex items-center gap-2 truncate font-bold">
-                <span className="truncate">{r.name}{r.age ? `, ${r.age}` : ""}</span>
+                <span className="truncate">
+                  {r.name}
+                  {r.age ? `, ${r.age}` : ""}
+                </span>
                 {r.is_demo && (
-                  <span className="shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[10px] font-extrabold text-warning">
+                  <span className="shrink-0 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[11px] font-extrabold text-amber-950">
                     DEMO
                   </span>
                 )}
               </span>
-              <span className="block truncate text-sm text-muted-foreground">
-                {r[activeKey] ? (kind === "seniors" ? "Recibe llamadas" : "Disponible") : "En pausa"}
+              <span className="block truncate text-sm tabular-nums text-muted-foreground">
+                {r[activeKey]
+                  ? kind === "seniors"
+                    ? "Recibe llamadas"
+                    : "Disponible"
+                  : "En pausa"}
                 {r.phone ? ` · ${r.phone}` : ""}
               </span>
             </button>
             {kind === "seniors" && (
               <div className="flex gap-1" role="group" aria-label={`Cómo está ${r.name} hoy`}>
                 {MOODS.map((m) => (
-                  <button key={m.key} onClick={() => logMood(r.id, m.key)} aria-label={m.label} aria-pressed={moods[r.id] === m.key} title={m.label}
-                    className={`grid size-9 place-items-center rounded-full transition ${moods[r.id] === m.key ? m.chip : "bg-muted"}`}>
-                    <span className={`size-3 rounded-full ${moods[r.id] === m.key ? "bg-card" : m.dot}`} />
+                  <button
+                    type="button"
+                    key={m.key}
+                    onClick={() => logMood(r.id, m.key)}
+                    aria-label={m.label}
+                    aria-pressed={moods[r.id] === m.key}
+                    title={m.label}
+                    className={`grid size-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${moods[r.id] === m.key ? m.chip : "bg-muted"}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`size-3 rounded-full ${moods[r.id] === m.key ? "bg-card" : m.dot}`}
+                    />
                   </button>
                 ))}
               </div>
             )}
-            <button onClick={() => remove(r)} aria-label={`Borrar a ${r.name}`} className="grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive">
-              <Trash2 className="size-5" />
+            <button
+              type="button"
+              onClick={() => setConfirmRemove(r)}
+              aria-label={`Borrar a ${r.name}`}
+              className="grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-secondary hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Trash2 className="size-5" aria-hidden="true" />
             </button>
           </li>
         ))}
       </ul>
+      <AlertDialog
+        open={!!confirmRemove}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmRemove(null);
+        }}
+      >
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+          <AlertDialogTitle>¿Borrar a {confirmRemove?.name}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Esta acción eliminará el registro de la lista operativa.
+          </AlertDialogDescription>
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+            <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+            <Button type="button" variant="destructive" disabled={busy} onClick={confirmDestroy}>
+              {busy ? "Borrando…" : "Sí, borrar"}
+            </Button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
 
-function RowForm({ fields, initial, onCancel, onSave }: { fields: Field[]; initial: Row | null; onCancel: () => void; onSave: (v: Record<string, unknown>) => void }) {
+function RowForm({
+  fields,
+  kind,
+  initial,
+  busy = false,
+  onCancel,
+  onSave,
+}: {
+  fields: Field[];
+  kind: "seniors" | "volunteers";
+  initial: Row | null;
+  busy?: boolean;
+  onCancel: () => void;
+  onSave: (v: Record<string, unknown>) => void;
+}) {
   const [v, setV] = useState<Record<string, unknown>>(() =>
-    Object.fromEntries(fields.map((f) => [f.key, initial?.[f.key] ?? (f.type === "check" ? true : "")])),
+    Object.fromEntries(
+      fields.map((f) => [f.key, initial?.[f.key] ?? (f.type === "check" ? true : "")]),
+    ),
   );
+  const [rgpdConsent, setRgpdConsent] = useState(false);
+  const needsRgpdConsent = !initial && kind === "seniors";
+
   function submit(e: FormEvent) {
     e.preventDefault();
-    const out = { ...v };
-    for (const f of fields) if (f.type === "number") out[f.key] = out[f.key] === "" ? null : Number(out[f.key]);
+    const trimmedName = String(v["name"] ?? "").trim();
+    if (!trimmedName) {
+      toast.error("El nombre es obligatorio.");
+      return;
+    }
+    const rawPhone = String(v["phone"] ?? "").trim();
+    if (rawPhone && !/^[+()\d\s-]{7,24}$/.test(rawPhone)) {
+      toast.error("Formato de teléfono no válido.");
+      return;
+    }
+    if (needsRgpdConsent && !rgpdConsent) {
+      toast.error("Confirma el consentimiento explícito RGPD Art. 9.2(a) antes de guardar.");
+      return;
+    }
+    const out: Record<string, unknown> = { ...v, name: trimmedName, phone: rawPhone };
+    for (const f of fields) {
+      if (f.type === "number") {
+        if (out[f.key] === "" || out[f.key] === null) {
+          out[f.key] = null;
+        } else {
+          const parsedNum = Number(out[f.key]);
+          if (!Number.isInteger(parsedNum) || parsedNum < 1 || parsedNum > 120) {
+            toast.error("La edad debe ser un número entero entre 1 y 120.");
+            return;
+          }
+          out[f.key] = parsedNum;
+        }
+      }
+    }
     onSave(out);
   }
   return (
@@ -631,21 +1286,34 @@ function RowForm({ fields, initial, onCancel, onSave }: { fields: Field[]; initi
       {fields.map((f) =>
         f.type === "check" ? (
           <label key={f.key} className="flex h-12 items-center gap-3 font-semibold">
-            <input type="checkbox" className="size-6 accent-primary" checked={!!v[f.key]} onChange={(e) => setV({ ...v, [f.key]: e.target.checked })} />
+            <input
+              type="checkbox"
+              className="size-6 accent-primary"
+              checked={!!v[f.key]}
+              onChange={(e) => setV({ ...v, [f.key]: e.target.checked })}
+            />
             {f.label}
           </label>
         ) : (
           <label key={f.key} className="block">
-            <span className="mb-1 block text-sm font-semibold text-muted-foreground">{f.label}</span>
+            <span className="mb-1 block text-sm font-semibold text-muted-foreground">
+              {f.label}
+            </span>
             {f.type === "textarea" ? (
-              <textarea className={`${input} h-24 py-3`} value={String(v[f.key] ?? "")} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} />
+              <textarea
+                maxLength={500}
+                className={`${input} h-24 py-3`}
+                value={String(v[f.key] ?? "")}
+                onChange={(e) => setV({ ...v, [f.key]: e.target.value })}
+              />
             ) : (
               <input
                 className={input}
-                type={f.type === "number" ? "number" : "text"}
+                type={f.type === "number" ? "number" : f.key === "phone" ? "tel" : "text"}
                 required={f.key === "name"}
-                min={f.type === "number" ? 0 : undefined}
+                min={f.type === "number" ? 1 : undefined}
                 max={f.type === "number" ? 120 : undefined}
+                step={f.type === "number" ? 1 : undefined}
                 maxLength={200}
                 value={String(v[f.key] ?? "")}
                 onChange={(e) => setV({ ...v, [f.key]: e.target.value })}
@@ -654,9 +1322,27 @@ function RowForm({ fields, initial, onCancel, onSave }: { fields: Field[]; initi
           </label>
         ),
       )}
+      {needsRgpdConsent && (
+        <label className="flex items-start gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-3.5 text-xs font-medium text-foreground">
+          <input
+            type="checkbox"
+            checked={rgpdConsent}
+            onChange={(e) => setRgpdConsent(e.target.checked)}
+            className="mt-0.5 size-5 shrink-0 accent-primary"
+          />
+          <span>
+            Confirmo que la persona mayor o su representante legal ha otorgado consentimiento
+            explícito RGPD Art. 9.2(a) para seguimiento telefónico.
+          </span>
+        </label>
+      )}
       <div className="flex gap-3 pt-2">
-        <BigButton tone="ghost" onClick={onCancel}>Cancelar</BigButton>
-        <BigButton>Guardar</BigButton>
+        <BigButton type="button" tone="ghost" disabled={busy} onClick={onCancel}>
+          Cancelar
+        </BigButton>
+        <BigButton disabled={busy || (needsRgpdConsent && !rgpdConsent)}>
+          {busy ? "Guardando…" : "Guardar"}
+        </BigButton>
       </div>
     </form>
   );
@@ -665,16 +1351,35 @@ function RowForm({ fields, initial, onCancel, onSave }: { fields: Field[]; initi
 function OrgEditor() {
   const qc = useQueryClient();
   const [v, setV] = useState({ name: "", neighborhood: "", phone: "", email: "" });
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
-    supabase.from("organization").select("name, neighborhood, phone, email").eq("id", 1).maybeSingle()
-      .then(({ data }) => data && setV(data));
+    supabase
+      .from("organization")
+      .select("name, neighborhood, phone, email")
+      .eq("id", 1)
+      .maybeSingle()
+      .then(
+        ({ data, error }) => {
+          if (!error && data) setV(data);
+        },
+        () => {},
+      );
   }, []);
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const { error } = await supabase.from("organization").upsert({ id: 1, ...v });
-    if (error) { toast.error("No se pudo guardar."); return; }
-    toast.success("Guardado");
-    qc.invalidateQueries({ queryKey: ["public-data"] });
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { error } = await supabase.from("organization").upsert({ id: 1, ...v });
+      if (error) {
+        toast.error("No se pudo guardar.");
+        return;
+      }
+      toast.success("Guardado");
+      qc.invalidateQueries({ queryKey: ["public-data"] });
+    } finally {
+      setBusy(false);
+    }
   }
   const f: [keyof typeof v, string, string][] = [
     ["name", "Nombre de la organización", "text"],
@@ -687,50 +1392,258 @@ function OrgEditor() {
       {f.map(([k, l, t]) => (
         <label key={k} className="block">
           <span className="mb-1 block text-sm font-semibold text-muted-foreground">{l}</span>
-          <input className={input} type={t} required={k === "name"} maxLength={200} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+          <input
+            className={input}
+            type={t}
+            required={k === "name"}
+            maxLength={200}
+            value={v[k]}
+            onChange={(e) => setV({ ...v, [k]: e.target.value })}
+          />
         </label>
       ))}
-      <BigButton>Guardar</BigButton>
+      <BigButton disabled={busy}>{busy ? "Guardando…" : "Guardar"}</BigButton>
     </form>
   );
 }
 
-
 function LinkRequests() {
-  const qc=useQueryClient();
-  const [rows,setRows]=useState<{id:string;user_id:string;requested_name:string;relation:string;requested_phone:string|null;requested_age:number|null}[]>([]);
-  const [people,setPeople]=useState<{id:string;name:string}[]>([]);
-  const [profiles,setProfiles]=useState<{id:string;full_name:string}[]>([]);
-  const [selected,setSelected]=useState<Record<string,string>>({});
-  const [busy,setBusy]=useState(false);
-  async function load(){ const [r,p,u]=await Promise.all([supabase.from("person_links").select("*").eq("status","pending"),supabase.from("seniors").select("id,name").eq("is_demo",false).eq("active",true),supabase.from("profiles").select("id,full_name")]);setRows(r.data??[]);setPeople(p.data??[]);setProfiles(u.data??[]); }
-  useEffect(()=>{void load();},[]);
-  async function review(id:string,approve:boolean){setBusy(true);const {data,error}=await supabase.rpc("review_person_link",{_id:id,_senior:selected[id]??"00000000-0000-0000-0000-000000000000",_approve:approve});setBusy(false);if(error||!data){toast.error("No se pudo revisar el vínculo.");return;}toast.success(approve?"Vínculo aprobado":"Solicitud rechazada");void qc.invalidateQueries({queryKey:["people"]});void load();}
-  return <section className="mb-5 space-y-3"><h2 className="text-xl font-extrabold">Vínculos por verificar</h2>{!rows.length&&<p className="text-sm text-muted-foreground">Sin solicitudes pendientes.</p>}{rows.map(r=><article key={r.id} className="space-y-3 rounded-2xl border bg-card p-4"><p className="font-bold">{r.requested_name} · {r.relation}</p>{(r.requested_phone || r.requested_age !== null) && <p className="text-sm text-muted-foreground">{[r.requested_age !== null ? `${r.requested_age} años` : "", r.requested_phone].filter(Boolean).join(" · ")}</p>}<p className="text-sm text-muted-foreground">Solicita: {profiles.find(p=>p.id===r.user_id)?.full_name??"Cuenta registrada"}</p><label className="block text-sm font-semibold">Persona verificada<select aria-label={`Persona para ${r.requested_name}`} value={selected[r.id]??""} onChange={e=>setSelected({...selected,[r.id]:e.target.value})} className={`${input} mt-1`}><option value="">Seleccionar persona</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label><div className="grid grid-cols-2 gap-2"><BigButton size="sm" disabled={busy||!selected[r.id]} onClick={()=>review(r.id,true)}>Aprobar vínculo</BigButton><BigButton size="sm" tone="ghost" disabled={busy} onClick={()=>review(r.id,false)}>Rechazar</BigButton></div></article>)}</section>;
-}
-function CoordinatorAccess(){
-  const [profiles,setProfiles]=useState<{id:string;full_name:string}[]>([]);
-  const [approved,setApproved]=useState<string[]>([]);
-  const [busy,setBusy]=useState(false);
-  async function load(){const [p,c]=await Promise.all([supabase.from("profiles").select("id,full_name").eq("persona","ong"),supabase.from("coordinators").select("user_id")]);setProfiles(p.data??[]);setApproved((c.data??[]).map(x=>x.user_id));}
-  useEffect(()=>{void load();},[]);
-  async function toggle(id: string) {
-    setBusy(true);
-    let r;
-    if (approved.includes(id)) {
-      r = await supabase.from("coordinators").delete().eq("user_id", id);
-    } else {
-      const { data: orgRow } = await supabase
-        .from("organizations")
-        .select("id")
-        .order("legacy_id", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-      r = await supabase.from("coordinators").insert({ user_id: id, org_id: orgRow?.id ?? null });
+  const qc = useQueryClient();
+  const [rows, setRows] = useState<
+    {
+      id: string;
+      user_id: string;
+      requested_name: string;
+      relation: string;
+      requested_phone: string | null;
+      requested_age: number | null;
+    }[]
+  >([]);
+  const [people, setPeople] = useState<{ id: string; name: string }[]>([]);
+  const [profiles, setProfiles] = useState<{ id: string; full_name: string }[]>([]);
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const [r, p, u] = await Promise.all([
+      supabase.from("person_links").select("*").eq("status", "pending"),
+      supabase.from("seniors").select("id,name").eq("is_demo", false).eq("active", true),
+      supabase.from("profiles").select("id,full_name"),
+    ]);
+    if (r.error || p.error || u.error) {
+      toast.error("No se pudieron cargar las solicitudes de vínculo.");
+      return;
     }
-    setBusy(false);
-    if (r.error) { toast.error("No se pudo cambiar el acceso."); return; }
+    setRows(r.data ?? []);
+    setPeople(p.data ?? []);
+    setProfiles(u.data ?? []);
+  }, []);
+  useEffect(() => {
     void load();
+  }, [load]);
+
+  async function review(id: string, approve: boolean) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc("review_person_link", {
+        _id: id,
+        _senior: selected[id] ?? "00000000-0000-0000-0000-000000000000",
+        _approve: approve,
+      });
+      if (error || !data) {
+        toast.error("No se pudo revisar el vínculo.");
+        return;
+      }
+      toast.success(approve ? "Vínculo aprobado" : "Solicitud rechazada");
+      void qc.invalidateQueries({ queryKey: ["people"] });
+      await load();
+    } finally {
+      setBusy(false);
+    }
   }
-  return <section className="mb-5 space-y-3"><h2 className="text-xl font-extrabold">Acceso de coordinación</h2>{profiles.map(p=><div key={p.id} className="flex items-center gap-3"><span className="min-w-0 flex-1 font-semibold">{p.full_name}</span><div><BigButton size="sm" tone="ghost" disabled={busy} onClick={()=>toggle(p.id)}>{approved.includes(p.id)?"Revocar":"Autorizar"}</BigButton></div></div>)}</section>;
+
+  return (
+    <section className="mb-5 space-y-3">
+      <h2 className="text-xl font-extrabold">Vínculos por verificar</h2>
+      {!rows.length && <p className="text-sm text-muted-foreground">Sin solicitudes pendientes.</p>}
+      {rows.map((r) => (
+        <article key={r.id} className="space-y-3 rounded-2xl border bg-card p-4 shadow-card">
+          <p className="font-bold">
+            {r.requested_name} · {r.relation}
+          </p>
+          {(r.requested_phone || r.requested_age !== null) && (
+            <p className="text-sm tabular-nums text-muted-foreground">
+              {[r.requested_age !== null ? `${r.requested_age} años` : "", r.requested_phone]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            Solicita: {profiles.find((p) => p.id === r.user_id)?.full_name ?? "Cuenta registrada"}
+          </p>
+          <label className="block text-sm font-semibold">
+            Persona verificada
+            <select
+              aria-label={`Persona para ${r.requested_name}`}
+              value={selected[r.id] ?? ""}
+              onChange={(e) => setSelected({ ...selected, [r.id]: e.target.value })}
+              className={`${input} mt-1`}
+            >
+              <option value="">Seleccionar persona</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+            <BigButton
+              type="button"
+              size="sm"
+              disabled={busy || !selected[r.id]}
+              onClick={() => review(r.id, true)}
+            >
+              Aprobar vínculo
+            </BigButton>
+            <BigButton
+              type="button"
+              size="sm"
+              tone="ghost"
+              disabled={busy}
+              onClick={() => review(r.id, false)}
+            >
+              Rechazar
+            </BigButton>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function CoordinatorAccess() {
+  const [profiles, setProfiles] = useState<{ id: string; full_name: string }[]>([]);
+  const [approved, setApproved] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<{
+    id: string;
+    name: string;
+    currentlyApproved: boolean;
+  } | null>(null);
+
+  const load = useCallback(async () => {
+    const [p, c] = await Promise.all([
+      supabase.from("profiles").select("id,full_name").eq("persona", "ong"),
+      supabase.from("coordinators").select("user_id"),
+    ]);
+    if (p.error || c.error) {
+      toast.error("No se pudo cargar el acceso de coordinación.");
+      return;
+    }
+    setProfiles(p.data ?? []);
+    setApproved((c.data ?? []).map((x) => x.user_id));
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function toggle(id: string) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      let r;
+      if (approved.includes(id)) {
+        r = await supabase.from("coordinators").delete().eq("user_id", id);
+      } else {
+        const orgId = await resolveTenantOrgId();
+        r = await supabase.from("coordinators").insert({ user_id: id, org_id: orgId });
+      }
+      if (r.error) {
+        toast.error("No se pudo cambiar el acceso.");
+        return;
+      }
+      setConfirmTarget(null);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo cambiar el acceso.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mb-5 space-y-3">
+      <h2 className="text-xl font-extrabold">Acceso de coordinación</h2>
+      {profiles.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No hay cuentas de entidad registradas todavía.
+        </p>
+      ) : (
+        profiles.map((p) => {
+          const isApproved = approved.includes(p.id);
+          return (
+            <div
+              key={p.id}
+              className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-3"
+            >
+              <span className="min-w-0 flex-1 truncate font-semibold">{p.full_name}</span>
+              <div className="shrink-0">
+                <BigButton
+                  type="button"
+                  size="sm"
+                  tone="ghost"
+                  disabled={busy}
+                  onClick={() =>
+                    setConfirmTarget({
+                      id: p.id,
+                      name: p.full_name,
+                      currentlyApproved: isApproved,
+                    })
+                  }
+                >
+                  {isApproved ? "Revocar" : "Autorizar"}
+                </BigButton>
+              </div>
+            </div>
+          );
+        })
+      )}
+      <AlertDialog
+        open={!!confirmTarget}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmTarget(null);
+        }}
+      >
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+          <AlertDialogTitle>
+            {confirmTarget?.currentlyApproved
+              ? `¿Revocar acceso a ${confirmTarget.name}?`
+              : `¿Autorizar acceso completo a ${confirmTarget?.name}?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {confirmTarget?.currentlyApproved
+              ? "Perderá acceso inmediato al censo clínico y a la Consola de Coordinación."
+              : "Podrá consultar expedientes clínicos, datos de salud RGPD Art. 9 y gestionar alertas de la organización."}
+          </AlertDialogDescription>
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+            <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+            <Button
+              type="button"
+              variant={confirmTarget?.currentlyApproved ? "destructive" : "default"}
+              disabled={busy}
+              onClick={() => confirmTarget && void toggle(confirmTarget.id)}
+            >
+              {busy
+                ? "Aplicando…"
+                : confirmTarget?.currentlyApproved
+                  ? "Sí, revocar"
+                  : "Sí, autorizar"}
+            </Button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
 }

@@ -26,14 +26,16 @@ export function DispatchPanel({
   if (!senior.active_alert_id) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-secondary/30 p-4 text-xs text-muted-foreground">
-        Sin aviso vecinal activo ahora mismo para <strong>{senior.name}</strong>. Cuando la llamada diaria o el protocolo «No contesta» abra una incidencia, podrás asignarla desde aquí.
+        Sin aviso vecinal activo ahora mismo para <strong>{senior.name}</strong>. Cuando la llamada
+        diaria o el protocolo «No contesta» abra una incidencia, podrás asignarla desde aquí.
       </div>
     );
   }
 
   const ranked = rankVolunteersForSenior(volunteers, senior.neighborhood);
   const alertId = senior.active_alert_id;
-  const isAssigned = senior.active_alert_status === "accepted" || senior.active_alert_status === "arrived";
+  const isAssigned =
+    senior.active_alert_status === "accepted" || senior.active_alert_status === "arrived";
 
   async function assign(vol: ConsoleVolunteerRow) {
     setBusyId(vol.id);
@@ -77,22 +79,23 @@ export function DispatchPanel({
     <section className="rounded-2xl border border-primary/20 bg-card p-4 space-y-3 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h4 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-            <HandHeart className="size-4 text-primary" />
+          <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
+            <HandHeart className="size-4 text-primary" aria-hidden="true" />
             Despacho Inteligente de Voluntariado
-          </h4>
+          </h3>
           <p className="text-[11px] text-muted-foreground">
-            Ordenado por cercanía a <strong>{senior.neighborhood || "Chamberí"}</strong>, disponibilidad y carga activa.
+            Ordenado por cercanía a <strong>{senior.neighborhood || "Chamberí"}</strong>,
+            disponibilidad y carga activa.
           </p>
         </div>
         {isAssigned && (
           <button
             type="button"
-            disabled={reopening}
+            disabled={reopening || busyId !== null}
             onClick={() => void reopen()}
-            className="inline-flex items-center gap-1 rounded-xl border border-border bg-secondary/70 px-2.5 py-1.5 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-50"
+            className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-border bg-secondary/70 px-3 py-1.5 text-xs font-bold text-foreground hover:bg-secondary disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <RotateCcw className="size-3.5" />
+            <RotateCcw className="size-3.5" aria-hidden="true" />
             {reopening ? "Reabriendo…" : "Liberar aviso"}
           </button>
         )}
@@ -103,12 +106,19 @@ export function DispatchPanel({
           <span className="font-bold text-primary">
             Asignado actualmente a {senior.active_alert_volunteer_name || "voluntario"}
           </span>{" "}
-          · Estado: <strong className="uppercase">{senior.active_alert_status}</strong>
+          · Estado:{" "}
+          <strong>
+            {senior.active_alert_status === "accepted"
+              ? "En camino"
+              : senior.active_alert_status === "arrived"
+                ? "En el domicilio"
+                : "Pendiente"}
+          </strong>
         </div>
       )}
 
       <div>
-        <label className="mb-1 block text-[11px] font-semibold text-muted-foreground">
+        <label className="mb-1 block text-xs font-semibold text-muted-foreground">
           Nota operativa para el voluntario (opcional)
         </label>
         <input
@@ -116,7 +126,7 @@ export function DispatchPanel({
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder="Ej. Llave en portería / 2.º B · confirmar toma de Enalapril"
-          className="h-9 w-full rounded-xl border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+          className="h-10 w-full rounded-xl border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
 
@@ -142,9 +152,9 @@ export function DispatchPanel({
                     </span>
                   )}
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                       v.sameNeighborhood && v.available
-                        ? "bg-success/15 text-success"
+                        ? "bg-emerald-100 text-emerald-800"
                         : "bg-secondary text-secondary-foreground"
                     }`}
                   >
@@ -153,26 +163,32 @@ export function DispatchPanel({
                 </div>
                 <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                   <span className="inline-flex items-center gap-0.5">
-                    <MapPin className="size-3" /> {v.neighborhood || "Sin barrio"}
+                    <MapPin className="size-3" aria-hidden="true" />{" "}
+                    {v.neighborhood || "Sin barrio"}
                   </span>
-                  <span>· {v.completed_30d} visitas (30d)</span>
+                  <span className="tabular-nums">· {v.completed_30d} visitas (30d)</span>
                   {v.phone && (
                     <a
-                      href={`tel:${v.phone}`}
+                      href={`tel:${v.phone.replace(/[^\d+]/g, "")}`}
                       className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline"
                     >
-                      <Phone className="size-3" /> {v.phone}
+                      <Phone className="size-3" aria-hidden="true" /> {v.phone}
                     </a>
                   )}
                 </p>
               </div>
               <button
                 type="button"
-                disabled={!v.available || busyId !== null || senior.active_alert_status === "arrived"}
+                disabled={
+                  !v.available ||
+                  busyId !== null ||
+                  reopening ||
+                  senior.active_alert_status === "arrived"
+                }
                 onClick={() => void assign(v)}
-                className="inline-flex items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Send className="size-3" />
+                <Send className="size-3" aria-hidden="true" />
                 {busyId === v.id ? "Asignando…" : isAssigned ? "Reasignar" : "Asignar"}
               </button>
             </li>

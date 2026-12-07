@@ -60,12 +60,12 @@ export function computeLongitudinalMetrics(logs: CallLogRow[]): LongitudinalSumm
       const ucla = normalizeOptionalScore(
         row.report?.evaluacion_escalas?.soledad_ucla?.puntuacion_estimada ??
           row.report?.scores?.ucla3?.score ??
-          null
+          null,
       );
       const yesavage = normalizeOptionalScore(
         row.report?.evaluacion_escalas?.animo_yesavage_gds5?.puntuacion_estimada ??
           row.report?.scores?.yesavage_gds5?.score ??
-          null
+          null,
       );
       return { row, pct, alertLevel, ucla, yesavage };
     })
@@ -126,7 +126,9 @@ export function computeLongitudinalMetrics(logs: CallLogRow[]): LongitudinalSumm
   }
   const prev = valid.slice(0, -1);
   const prevAvgPct =
-    prev.length > 0 ? Math.round(prev.reduce((acc, item) => acc + item.pct, 0) / prev.length) : null;
+    prev.length > 0
+      ? Math.round(prev.reduce((acc, item) => acc + item.pct, 0) / prev.length)
+      : null;
   const dropFromAvg = prevAvgPct !== null ? prevAvgPct - latest.pct : 0;
   const recentYellowRedCount = valid
     .slice(-3)
@@ -184,12 +186,16 @@ function TrendPointCard({ pt }: { pt: TrendPoint }) {
     pt.alertLevel === "ROJO"
       ? "bg-destructive"
       : pt.alertLevel === "AMARILLO"
-      ? "bg-warning"
-      : "bg-success";
+        ? "bg-warning"
+        : "bg-success";
   const isToday = pt.label === "Hoy";
 
   const severityLabel =
-    pt.alertLevel === "ROJO" ? "Nivel rojo" : pt.alertLevel === "AMARILLO" ? "Nivel amarillo" : "Nivel verde";
+    pt.alertLevel === "ROJO"
+      ? "Nivel rojo"
+      : pt.alertLevel === "AMARILLO"
+        ? "Nivel amarillo"
+        : "Nivel verde";
 
   return (
     <li
@@ -197,10 +203,12 @@ function TrendPointCard({ pt }: { pt: TrendPoint }) {
         isToday ? "border border-primary/40 bg-background shadow-sm" : "bg-background/70"
       }`}
     >
-      <span className={`text-[10px] font-bold truncate ${isToday ? "text-primary" : "text-muted-foreground"}`}>
+      <span
+        className={`truncate text-[11px] font-bold ${isToday ? "text-primary" : "text-muted-foreground"}`}
+      >
         {pt.label}
       </span>
-      <span className="text-[9px] text-muted-foreground">{pt.shortDate}</span>
+      <span className="text-[11px] tabular-nums text-muted-foreground">{pt.shortDate}</span>
       <div className="my-1.5 flex h-10 items-end justify-center" aria-hidden="true">
         <div className="flex h-full w-4 items-end overflow-hidden rounded-t-md bg-muted/70">
           <div
@@ -209,10 +217,10 @@ function TrendPointCard({ pt }: { pt: TrendPoint }) {
           />
         </div>
       </div>
-      <span className="text-xs font-black text-foreground">{pt.pct}%</span>
+      <span className="text-xs font-black tabular-nums text-foreground">{pt.pct}%</span>
       <span className="sr-only"> — {severityLabel}</span>
       {(pt.uclaScore !== null || pt.yesavageScore !== null) && (
-        <span className="mt-0.5 text-[9px] text-muted-foreground">
+        <span className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
           {pt.uclaScore !== null ? `U:${pt.uclaScore}` : ""}
           {pt.uclaScore !== null && pt.yesavageScore !== null ? " · " : ""}
           {pt.yesavageScore !== null ? `Y:${pt.yesavageScore}` : ""}
@@ -231,7 +239,11 @@ function LongitudinalTrendView({
 }) {
   const mergedLogs = (() => {
     if (!currentLog) return logs;
-    const exists = logs.some((l) => l.id === currentLog.id || (currentLog.conversation_id && l.conversation_id === currentLog.conversation_id));
+    const exists = logs.some(
+      (l) =>
+        l.id === currentLog.id ||
+        (currentLog.conversation_id && l.conversation_id === currentLog.conversation_id),
+    );
     return exists ? logs : [currentLog, ...logs];
   })();
 
@@ -252,7 +264,8 @@ function LongitudinalTrendView({
           </h3>
         </div>
         <p className="text-xs text-muted-foreground">
-          Sin llamadas completadas registradas todavía. La evolución longitudinal aparecerá cuando exista al menos una llamada analizada.
+          Sin llamadas completadas registradas todavía. La evolución longitudinal aparecerá cuando
+          exista al menos una llamada analizada.
         </p>
       </section>
     );
@@ -277,9 +290,13 @@ function LongitudinalTrendView({
           </span>
         </div>
         <p className="text-xs text-muted-foreground">
-          Primera llamada registrada como referencia inicial. A partir de la segunda llamada completada se comparará la tendencia.
+          Primera llamada registrada como referencia inicial. A partir de la segunda llamada
+          completada se comparará la tendencia.
         </p>
-        <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-1.5 pt-0.5" aria-label="Llamada inicial registrada">
+        <ul
+          className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-1.5 pt-0.5"
+          aria-label="Llamada inicial registrada"
+        >
           <TrendPointCard pt={last} />
         </ul>
       </section>
@@ -298,28 +315,28 @@ function LongitudinalTrendView({
       aria-label={sectionAriaLabel}
       className="rounded-2xl border border-border/70 bg-muted/40 p-3.5 space-y-2.5"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
-          <Activity className="size-4 text-primary shrink-0" />
+          <Activity className="size-4 text-primary shrink-0" aria-hidden="true" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
             Tendencia Longitudinal (Detección Temprana)
           </h3>
         </div>
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums ${
             stepDelta >= 5
               ? "bg-emerald-50 text-emerald-800"
               : stepDelta <= -10
-              ? "bg-red-50 text-red-800"
-              : "bg-background text-muted-foreground"
+                ? "bg-red-50 text-red-800"
+                : "bg-background text-muted-foreground"
           }`}
         >
           {stepDelta >= 5 ? (
-            <TrendingUp className="size-3" />
+            <TrendingUp className="size-3.5" aria-hidden="true" />
           ) : stepDelta <= -10 ? (
-            <TrendingDown className="size-3" />
+            <TrendingDown className="size-3.5" aria-hidden="true" />
           ) : (
-            <Minus className="size-3" />
+            <Minus className="size-3.5" aria-hidden="true" />
           )}
           {stepDelta > 0 ? `+${stepDelta} pts` : `${stepDelta} pts`} vs previa
         </span>
@@ -328,12 +345,14 @@ function LongitudinalTrendView({
       {summary.silentDeterioration && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-warning/50 bg-warning/20 p-2.5 text-xs text-foreground"
+          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"
         >
-          <AlertTriangle className="size-4 shrink-0 text-warning-foreground mt-0.5" />
+          <AlertTriangle className="size-4 shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
           <div>
-            <p className="font-extrabold">Alerta Preventiva: Deterioro silencioso detectado antes de urgencia</p>
-            <p className="mt-0.5 text-[11px] text-foreground/85">
+            <p className="font-extrabold">
+              Alerta Preventiva: Deterioro silencioso detectado antes de urgencia
+            </p>
+            <p className="mt-0.5 text-xs text-amber-900">
               {summary.dropFromAvg >= 15
                 ? `Descenso de ${summary.dropFromAvg} pts respecto a la media previa (${summary.prevAvgPct}% → ${summary.latestPct}%).`
                 : `${summary.recentYellowRedCount} de las últimas llamadas en seguimiento preventivo (Amarillo/Rojo).`}
@@ -342,7 +361,10 @@ function LongitudinalTrendView({
         </div>
       )}
 
-      <ul className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-1.5 pt-0.5" aria-label="Histórico de llamadas recientes">
+      <ul
+        className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-1.5 pt-0.5"
+        aria-label="Histórico de llamadas recientes"
+      >
         {summary.points.slice(-7).map((pt) => (
           <TrendPointCard key={pt.id} pt={pt} />
         ))}
