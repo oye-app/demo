@@ -35,15 +35,26 @@ function mockLog(overrides: Partial<CallLogRow>): CallLogRow {
       summary: "Comentó que durmió regular.",
       citas_textuales: ["Me costó dormirme anoche."],
       evaluacion_escalas: {
-        soledad_ucla: { nivel: "RIESGO_MODERADO", puntuacion_estimada: 6, evidencia_escuchada: "«...»" },
-        animo_yesavage_gds5: { nivel: "BAJON_ANIMICO", puntuacion_estimada: 2, evidencia_escuchada: "«...»" },
+        soledad_ucla: {
+          nivel: "RIESGO_MODERADO",
+          puntuacion_estimada: 6,
+          evidencia_escuchada: "«...»",
+        },
+        animo_yesavage_gds5: {
+          nivel: "BAJON_ANIMICO",
+          puntuacion_estimada: 2,
+          evidencia_escuchada: "«...»",
+        },
         autocuidado_y_salud: {
           alimentacion_hidratacion: "CORRECTO",
           sueno_descanso: "INSOMNIO_FATIGA",
           adherencia_medicacion: "CONFIRMADA",
           evidencia_escuchada: "«...»",
         },
-        indicadores_vocales_cognitivos: { estado: "FLUIDO_ORIENTADO", observacion: "Discurso claro." },
+        indicadores_vocales_cognitivos: {
+          estado: "FLUIDO_ORIENTADO",
+          observacion: "Discurso claro.",
+        },
       },
       prescripcion_y_derivacion_humana: {
         activar_protocolo_voy_yo: alertLvl !== "VERDE",
@@ -130,7 +141,12 @@ describe("computeLongitudinalMetrics", () => {
   it("ignores non-completed calls and avoids false deterioration on stable green calls", () => {
     const logs = [
       mockLog({ created_at: "2026-11-10T10:00:00Z", global_pct: 88, nivel_alerta: "VERDE" }),
-      mockLog({ created_at: "2026-11-11T10:00:00Z", status: "no_contesta", global_pct: null, nivel_alerta: null }),
+      mockLog({
+        created_at: "2026-11-11T10:00:00Z",
+        status: "no_contesta",
+        global_pct: null,
+        nivel_alerta: null,
+      }),
       mockLog({ created_at: "2026-11-12T10:00:00Z", global_pct: 90, nivel_alerta: "VERDE" }),
     ];
     const summary = computeLongitudinalMetrics(logs);
@@ -148,7 +164,7 @@ describe("B2B meeting selector and webhook payload viewer", () => {
       <div>
         <B2BModeSelector />
         <SituationReportCard log={log} />
-      </div>
+      </div>,
     );
 
     expect(screen.queryByText(/Enfoque Aseguradora Salud/i)).not.toBeInTheDocument();
@@ -172,13 +188,18 @@ describe("B2B meeting selector and webhook payload viewer", () => {
   });
 
   it("renders key holder safety protocol on no_contesta and generates weekly family digest", () => {
-    const missedLog = mockLog({ status: "no_contesta", nivel_alerta: null, global_pct: null, report: null });
+    const missedLog = mockLog({
+      status: "no_contesta",
+      nivel_alerta: null,
+      global_pct: null,
+      report: null,
+    });
     render(
       <SituationReportCard
         log={missedLog}
         keyContact={{ name: "Rosa (vecina 2.º)", phone: "+34 678 617 031" }}
         onRetryCall={() => {}}
-      />
+      />,
     );
     expect(screen.getByText(/Llave: Rosa \(vecina 2\.º\)/)).toBeInTheDocument();
     expect(screen.getByText("Reintentar llamada ahora")).toBeInTheDocument();
@@ -187,5 +208,27 @@ describe("B2B meeting selector and webhook payload viewer", () => {
     expect(digest).toContain("Resumen OYE de Carmen");
     expect(digest).toContain("Bienestar medio: 68%");
     expect(digest).toContain("Me costó dormirme anoche.");
+  });
+
+  it("renders family-summary cleanly without B2B developer clutter while surfacing invalid-call safeguard alerts", () => {
+    setB2BMode("standard");
+    const logWithInvalidCall = mockLog({
+      report: {
+        ...mockLog({}).report!,
+        call_validity: "third_party_blocked",
+      },
+    });
+
+    const { unmount } = render(
+      <SituationReportCard log={logWithInvalidCall} variant="family-summary" />,
+    );
+    expect(screen.queryByText(/Ver Payload API \/ Webhook B2B/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Estimación orientativa de bienestar/i)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/tercero/i);
+    unmount();
+
+    render(<SituationReportCard log={mockLog({})} variant="clinical-only" />);
+    expect(screen.getByText(/Soledad percibida \(UCLA-3\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Ver Payload API \/ Webhook B2B/i)).not.toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { Check, Copy, Share2 } from "lucide-react";
 import { toast } from "sonner";
@@ -7,9 +7,12 @@ import { useAllCallLogs, type CallLogRow } from "@/lib/call-logs";
 export function buildWeeklyFamilyDigestText(seniorName: string, logs: CallLogRow[]): string {
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const recentCompleted = logs.filter(
-    (l) => l.status === "completada" && new Date(l.created_at).getTime() >= cutoff
+    (l) => l.status === "completada" && new Date(l.created_at).getTime() >= cutoff,
   );
-  const sample = recentCompleted.length > 0 ? recentCompleted : logs.filter((l) => l.status === "completada").slice(0, 7);
+  const sample =
+    recentCompleted.length > 0
+      ? recentCompleted
+      : logs.filter((l) => l.status === "completada").slice(0, 7);
 
   if (sample.length === 0) {
     return `Resumen OYE de ${seniorName}: aún no hay llamadas completadas esta semana.`;
@@ -19,7 +22,9 @@ export function buildWeeklyFamilyDigestText(seniorName: string, logs: CallLogRow
     .map((l) => l.global_pct ?? l.report?.global_pct ?? null)
     .filter((v): v is number => typeof v === "number");
   const avgPct = pcts.length > 0 ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 88;
-  const greenCount = sample.filter((l) => (l.nivel_alerta || l.report?.nivel_alerta || "VERDE") === "VERDE").length;
+  const greenCount = sample.filter(
+    (l) => (l.nivel_alerta || l.report?.nivel_alerta || "VERDE") === "VERDE",
+  ).length;
   const alertsCount = sample.length - greenCount;
   const latest = sample[0];
   const latestQuote = latest?.report?.citas_textuales?.[0];
@@ -67,7 +72,9 @@ export function FamilyWeeklyDigest({
   if (!queryClient) {
     return <FamilyWeeklyDigestView seniorName={seniorName} logs={[]} compact={compact} />;
   }
-  return <FamilyWeeklyDigestWithQuery seniorName={seniorName} seniorId={seniorId} compact={compact} />;
+  return (
+    <FamilyWeeklyDigestWithQuery seniorName={seniorName} seniorId={seniorId} compact={compact} />
+  );
 }
 
 function FamilyWeeklyDigestView({
@@ -80,6 +87,16 @@ function FamilyWeeklyDigestView({
   compact: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
   const completed = logs.filter((l) => l.status === "completada");
   if (completed.length === 0) return null;
 
@@ -91,7 +108,13 @@ function FamilyWeeklyDigestView({
       await navigator.clipboard.writeText(text);
       setCopied(true);
       toast.success("Resumen semanal copiado para compartir con tu familia");
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       toast.error("No se pudo copiar automáticamente");
     }
@@ -100,10 +123,10 @@ function FamilyWeeklyDigestView({
   return (
     <section
       aria-label={`Parte familiar semanal de ${seniorName}`}
-      className="rounded-3xl bg-card p-4 shadow-card space-y-2.5"
+      className="rounded-3xl bg-card p-5 shadow-card space-y-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-0.5">
           <p className="text-xs font-extrabold uppercase tracking-wider text-primary">
             Parte familiar compartible
           </p>
@@ -114,25 +137,25 @@ function FamilyWeeklyDigestView({
       </div>
 
       {!compact && (
-        <pre className="whitespace-pre-wrap rounded-2xl bg-muted/60 p-3 font-sans text-xs leading-relaxed text-foreground">
+        <pre className="whitespace-pre-wrap rounded-2xl bg-muted/60 p-3.5 font-sans text-xs leading-relaxed text-foreground tabular-nums">
           {text}
         </pre>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={handleCopy}
           className="tap flex items-center justify-center gap-1.5 rounded-2xl bg-secondary px-3 py-2.5 text-xs font-bold text-primary hover:bg-secondary/80"
         >
-          {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
+          {copied ? <Check className="size-4 text-emerald-800" /> : <Copy className="size-4" />}
           {copied ? "Copiado" : "Copiar resumen"}
         </button>
         <a
           href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="tap flex items-center justify-center gap-1.5 rounded-2xl bg-success/15 px-3 py-2.5 text-xs font-bold text-success hover:bg-success/25"
+          className="tap flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
         >
           <Share2 className="size-4" />
           Enviar por WhatsApp

@@ -17,7 +17,6 @@ import {
   Download,
   FileSpreadsheet,
   HandHeart,
-  Keyboard,
   KeyRound,
   Loader2,
   LogOut,
@@ -37,7 +36,6 @@ import {
   Smartphone,
   Sparkles,
   Users,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { OyeLogo } from "@/components/oye";
@@ -133,7 +131,9 @@ function ConsoleRoute() {
   if (loadingMe) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background p-6">
-        <p className="text-sm font-semibold text-muted-foreground">Cargando Consola de Coordinación…</p>
+        <p className="text-sm font-semibold text-muted-foreground">
+          Cargando Consola de Coordinación…
+        </p>
       </div>
     );
   }
@@ -238,7 +238,11 @@ function ConsoleSignInScreen({
         </div>
       </header>
 
-      <main id="main-content" tabIndex={-1} className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-6 py-10 focus:outline-none lg:grid-cols-[1.15fr_430px]">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-8 px-6 py-10 focus:outline-none lg:grid-cols-[1.15fr_430px]"
+      >
         {/* Enterprise Pitch Column */}
         <section className="space-y-6">
           <div className="space-y-3">
@@ -250,7 +254,9 @@ function ConsoleSignInScreen({
               Controla cientos de mayores en un solo panel clínico y vecinal
             </h1>
             <p className="text-sm text-muted-foreground leading-relaxed max-w-xl">
-              Diseñado para coordinadoras de ONG, ayuntamientos, operadores de teleasistencia y equipos médicos de aseguradoras: filtra automáticamente los días verdes, prioriza los casos críticos con reloj SLA y despacha voluntarios en un clic.
+              Diseñado para coordinadoras de ONG, ayuntamientos, operadores de teleasistencia y
+              equipos médicos de aseguradoras: filtra automáticamente los días verdes, prioriza los
+              casos críticos con reloj SLA y despacha voluntarios en un clic.
             </p>
           </div>
 
@@ -279,7 +285,10 @@ function ConsoleSignInScreen({
             ].map(([Icon, title, desc]) => {
               const IconComp = Icon as typeof ShieldCheck;
               return (
-                <div key={title as string} className="rounded-2xl border bg-card p-4 shadow-sm space-y-1.5">
+                <div
+                  key={title as string}
+                  className="rounded-2xl border bg-card p-4 shadow-sm space-y-1.5"
+                >
                   <div className="flex items-center gap-2 text-xs font-extrabold text-primary">
                     <IconComp className="size-4 shrink-0" />
                     <span>{title as string}</span>
@@ -292,7 +301,8 @@ function ConsoleSignInScreen({
 
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-card px-4 py-3 text-xs shadow-xs">
             <p className="text-muted-foreground">
-              <strong className="text-foreground">Evaluación directa sin credenciales:</strong> simula tu cohorte (100–50.000 mayores) y prueba el Sandbox GPT-4o en el portal B2B.
+              <strong className="text-foreground">Evaluación directa sin credenciales:</strong>{" "}
+              simula tu cohorte (100–50.000 mayores) y prueba el Sandbox GPT-4o en el portal B2B.
             </p>
             <Link
               to="/empresas"
@@ -319,7 +329,7 @@ function ConsoleSignInScreen({
                   <span className="font-extrabold text-primary flex items-center gap-1.5">
                     <Sparkles className="size-4" /> Acceso directo Demo Comercial
                   </span>
-                  <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-muted-foreground">
+                  <span className="rounded-full bg-background px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                     Sin registro
                   </span>
                 </div>
@@ -376,7 +386,7 @@ function ConsoleSignInScreen({
               <p
                 role="alert"
                 className={`rounded-xl px-3 py-2 text-xs font-semibold ${
-                  msg.ok ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"
+                  msg.ok ? "bg-success/15 text-emerald-800" : "bg-destructive/15 text-destructive"
                 }`}
               >
                 {msg.text}
@@ -388,7 +398,11 @@ function ConsoleSignInScreen({
               disabled={busy}
               className="w-full rounded-xl bg-foreground py-2.5 text-xs font-bold text-background hover:opacity-90 disabled:opacity-50"
             >
-              {busy ? "Verificando…" : mode === "in" ? "Iniciar sesión en Consola" : "Solicitar alta de cuenta"}
+              {busy
+                ? "Verificando…"
+                : mode === "in"
+                  ? "Iniciar sesión en Consola"
+                  : "Solicitar alta de cuenta"}
             </button>
           </form>
 
@@ -429,7 +443,12 @@ function ConsoleWorkspace({
   const qc = useQueryClient();
   const { isMobile } = useDeviceMode();
   const { data: isOperator, isPending: checkingAccess } = useIsConsoleOperator();
-  const { data: census = [], isPending: loadingCensus, isError: censusError, refetch: refetchCensus } = useConsoleCensus(!!isOperator);
+  const {
+    data: census = [],
+    isPending: loadingCensus,
+    isError: censusError,
+    refetch: refetchCensus,
+  } = useConsoleCensus(!!isOperator);
   const { data: volunteers = [] } = useConsoleVolunteers(!!isOperator);
   const { data: summary = null } = useConsoleCohortSummary(!!isOperator);
   const { data: qaMetrics = null } = useConsoleQaMetrics(!!isOperator);
@@ -440,7 +459,11 @@ function ConsoleWorkspace({
       const { data } = await supabase.rpc("console_my_organization" as never);
       const raw = data as unknown;
       const row = Array.isArray(raw) ? raw[0] : raw;
-      return (row as { id: string; name: string; neighborhood: string; sector: string } | null | undefined) ?? null;
+      return (
+        (row as
+          { id: string; name: string; neighborhood: string; sector: string } | null | undefined) ??
+        null
+      );
     },
   });
 
@@ -449,7 +472,6 @@ function ConsoleWorkspace({
   const [tab, setTab] = useState<ConsoleTab>("triaje");
   const [selectedId, setSelectedId] = useState<string>("");
   const [importOpen, setImportOpen] = useState(false);
-  const [showDemoGuide, setShowDemoGuide] = useState<boolean>(true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -457,7 +479,8 @@ function ConsoleWorkspace({
       if (importOpen || document.querySelector('[role="dialog"]')) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName ?? "";
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable)
+        return;
 
       const tabByKey: Record<string, ConsoleTab> = {
         "1": "triaje",
@@ -494,7 +517,9 @@ function ConsoleWorkspace({
   if (checkingAccess) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background p-6">
-        <p className="text-sm font-semibold text-muted-foreground">Verificando permisos de coordinación…</p>
+        <p className="text-sm font-semibold text-muted-foreground">
+          Verificando permisos de coordinación…
+        </p>
       </div>
     );
   }
@@ -504,10 +529,13 @@ function ConsoleWorkspace({
       <div className="flex min-h-dvh items-center justify-center bg-secondary/30 p-6">
         <div className="max-w-md space-y-4 rounded-3xl border bg-card p-6 text-center shadow-card">
           <Building2 className="mx-auto size-10 text-primary" />
-          <h1 className="text-2xl font-black text-foreground">Consola reservada a coordinación ONG / B2B</h1>
+          <h1 className="text-2xl font-black text-foreground">
+            Consola reservada a coordinación ONG / B2B
+          </h1>
           <p className="text-sm text-muted-foreground">
             Sesión actual: <strong>{profile?.full_name || user.email}</strong> (perfil{" "}
-            <code>{profile?.persona || "sin perfil"}</code>). Puedes volver a tu vista móvil o entrar directamente en el modo Demo ONG.
+            <code>{profile?.persona || "sin perfil"}</code>). Puedes volver a tu vista móvil o
+            entrar directamente en el modo Demo ONG.
           </p>
           <div className="flex flex-wrap justify-center gap-2 pt-2">
             {isPublicDemoEnabled() && (
@@ -546,7 +574,7 @@ function ConsoleWorkspace({
       if (!row.schedule_active) acc.paused += 1;
       return acc;
     },
-    { critical: 0, preventive: 0, green: 0, pending: 0, paused: 0 }
+    { critical: 0, preventive: 0, green: 0, pending: 0, paused: 0 },
   );
 
   const todayAgenda = computeTodayScheduleCoverage(census);
@@ -650,7 +678,8 @@ function ConsoleWorkspace({
         {isMobile && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 lg:hidden">
             <span>
-              <strong>Móvil detectado automáticamente:</strong> para gestionar tablas completas te recomendamos escritorio o la app simplificada.
+              <strong>Móvil detectado automáticamente:</strong> para gestionar tablas completas te
+              recomendamos escritorio o la app simplificada.
             </span>
             <Link to="/" className="font-extrabold text-primary underline">
               Abrir App Móvil →
@@ -659,7 +688,10 @@ function ConsoleWorkspace({
         )}
         {/* Left Navigation Sidebar */}
         <aside className="shrink-0 space-y-4 print:hidden lg:w-60">
-          <nav aria-label="Secciones de la consola" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1">
+          <nav
+            aria-label="Secciones de la consola"
+            className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-1"
+          >
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = tab === item.id;
@@ -681,8 +713,10 @@ function ConsoleWorkspace({
                   </span>
                   {item.badge !== undefined && (
                     <span
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
-                        active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-secondary text-foreground"
+                      className={`rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${
+                        active
+                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          : "bg-secondary text-foreground"
                       }`}
                     >
                       {item.badge}
@@ -695,29 +729,34 @@ function ConsoleWorkspace({
 
           {/* Compact Live Cohort Telemetry Card */}
           <div className="hidden rounded-2xl border bg-card p-4 shadow-sm lg:block space-y-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Pulso en directo</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              Pulso en directo
+            </p>
             <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-semibold text-destructive">
-                  <span className="size-2 rounded-full bg-destructive" /> Prioridad Crítica
+                  <span className="size-2 rounded-full bg-destructive" aria-hidden="true" />{" "}
+                  Prioridad Crítica
                 </span>
-                <span className="font-black">{counts.critical}</span>
+                <span className="font-black tabular-nums">{counts.critical}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 font-semibold text-warning-foreground">
-                  <span className="size-2 rounded-full bg-warning" aria-hidden="true" /> Preventivos
+                <span className="flex items-center gap-1.5 font-semibold text-amber-800">
+                  <span className="size-2 rounded-full bg-amber-500" aria-hidden="true" />{" "}
+                  Preventivos
                 </span>
-                <span className="font-black">{counts.preventive}</span>
+                <span className="font-black tabular-nums">{counts.preventive}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-semibold text-emerald-800">
-                  <span className="size-2 rounded-full bg-success" aria-hidden="true" /> Filtrado Verde IA
+                  <span className="size-2 rounded-full bg-success" aria-hidden="true" /> Filtrado
+                  Verde IA
                 </span>
-                <span className="font-black">{counts.green}</span>
+                <span className="font-black tabular-nums">{counts.green}</span>
               </div>
               <div className="flex items-center justify-between border-t pt-2">
                 <span className="text-muted-foreground">Filtro Verde (30d)</span>
-                <span className="font-extrabold text-primary">
+                <span className="font-extrabold text-primary tabular-nums">
                   {summary?.filter_green_pct !== null && summary?.filter_green_pct !== undefined
                     ? `${summary.filter_green_pct}%`
                     : "—"}
@@ -725,7 +764,7 @@ function ConsoleWorkspace({
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Llamadas en pausa</span>
-                <span className="font-bold">{counts.paused}</span>
+                <span className="font-bold tabular-nums">{counts.paused}</span>
               </div>
             </div>
           </div>
@@ -736,10 +775,17 @@ function ConsoleWorkspace({
         </aside>
 
         {/* Main Workspace */}
-        <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 space-y-4 focus:outline-none">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 space-y-4 focus:outline-none"
+        >
           <h1 className="sr-only">Consola de Coordinación OYE</h1>
           {censusError && (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive">
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 text-xs font-semibold text-destructive"
+            >
               <span>No se pudo cargar el censo operativo desde el servidor.</span>
               <button
                 type="button"
@@ -750,56 +796,73 @@ function ConsoleWorkspace({
               </button>
             </div>
           )}
-          {showDemoGuide && (
-            <section
-              aria-label="Guía rápida de evaluación desktop B2B"
-              className="hidden items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-card px-4 py-2.5 shadow-xs print:hidden md:flex"
-            >
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1 font-extrabold text-primary">
-                  <Sparkles className="size-3.5" /> Ruta Demo B2B:
-                </span>
-                {(
-                  [
-                    ["triaje", "1. Triaje SLA & Radar"],
-                    ["agenda", "2. Agenda & Watchdog"],
-                    ["voluntarios", "3. Despacho & Barrio"],
-                    ["impacto", "4. Dossier ROI · FHIR · HMAC"],
-                  ] as const
-                ).map(([targetTab, label]) => (
-                  <button
-                    key={targetTab}
-                    type="button"
-                    onClick={() => setTab(targetTab)}
-                    className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                      tab === targetTab
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-secondary/70 text-foreground hover:bg-secondary"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="hidden xl:inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground">
-                  <Keyboard className="size-3" /> 1–5 Vistas · / Buscar · J/K Cola
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowDemoGuide(false)}
-                  aria-label="Ocultar guía de evaluación"
-                  className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </div>
-            </section>
-          )}
-
           {loadingCensus ? (
-            <div className="rounded-3xl border bg-card p-12 text-center text-sm text-muted-foreground shadow-sm">
-              Cargando censo longitudinal en tiempo real…
+            <div
+              role="status"
+              aria-busy="true"
+              aria-label="Cargando censo longitudinal en tiempo real"
+              className="space-y-4"
+            >
+              <span className="sr-only">Cargando censo longitudinal en tiempo real…</span>
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 shadow-sm">
+                <div className="flex items-center gap-3">
+                  <div className="size-10 animate-pulse rounded-xl bg-secondary" />
+                  <div className="space-y-1.5">
+                    <div className="h-4 w-64 animate-pulse rounded-md bg-secondary" />
+                    <div className="h-3 w-48 animate-pulse rounded-md bg-secondary/70" />
+                  </div>
+                </div>
+                <div className="flex gap-1.5">
+                  <div className="h-8 w-24 animate-pulse rounded-xl bg-secondary" />
+                  <div className="h-8 w-28 animate-pulse rounded-xl bg-secondary" />
+                  <div className="h-8 w-24 animate-pulse rounded-xl bg-secondary" />
+                </div>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-[350px_1fr] xl:grid-cols-[390px_1fr]">
+                <div className="overflow-hidden rounded-3xl border bg-card shadow-sm">
+                  <div className="border-b p-3">
+                    <div className="h-9 w-full animate-pulse rounded-xl bg-secondary/80" />
+                  </div>
+                  <div className="divide-y">
+                    {[0, 1, 2, 3, 4].map((idx) => (
+                      <div key={idx} className="space-y-2 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <div className="size-10 animate-pulse rounded-full bg-secondary" />
+                            <div className="h-4 w-32 animate-pulse rounded-md bg-secondary" />
+                          </div>
+                          <div className="h-5 w-16 animate-pulse rounded-full bg-secondary" />
+                        </div>
+                        <div className="h-3 w-40 animate-pulse rounded-md bg-secondary/70" />
+                        <div className="h-3 w-56 animate-pulse rounded-md bg-secondary/60" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4 rounded-3xl border bg-card p-5 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-3.5">
+                      <div className="size-12 animate-pulse rounded-full bg-secondary" />
+                      <div className="space-y-2">
+                        <div className="h-6 w-48 animate-pulse rounded-md bg-secondary" />
+                        <div className="h-3.5 w-60 animate-pulse rounded-md bg-secondary/70" />
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="h-9 w-28 animate-pulse rounded-xl bg-secondary" />
+                      <div className="h-9 w-32 animate-pulse rounded-xl bg-secondary" />
+                    </div>
+                  </div>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    <div className="h-16 animate-pulse rounded-2xl bg-secondary/60" />
+                    <div className="h-16 animate-pulse rounded-2xl bg-secondary/60" />
+                    <div className="h-16 animate-pulse rounded-2xl bg-secondary/60" />
+                  </div>
+                  <div className="h-52 animate-pulse rounded-2xl bg-secondary/50" />
+                </div>
+              </div>
             </div>
           ) : tab === "triaje" ? (
             <TriageCommandView
@@ -830,7 +893,12 @@ function ConsoleWorkspace({
             <VolunteersNetworkView census={census} volunteers={volunteers} />
           ) : (
             <div className="space-y-6">
-              <AnalyticsPanel census={census} volunteers={volunteers} summary={summary} qaMetrics={qaMetrics} />
+              <AnalyticsPanel
+                census={census}
+                volunteers={volunteers}
+                summary={summary}
+                qaMetrics={qaMetrics}
+              />
               <FhirViewerCard census={census} />
               <WebhookAuditDispatchCard census={census} />
             </div>
@@ -841,7 +909,10 @@ function ConsoleWorkspace({
       <BatchImportModal open={importOpen} onClose={() => setImportOpen(false)} />
       <footer className="border-t bg-card px-4 py-3 text-[11px] text-muted-foreground lg:px-6">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
-          <span>OYE Platform · Uso operativo exclusivo para coordinación autorizada · Urgencias 112 / 024</span>
+          <span>
+            OYE Platform · Uso operativo exclusivo para coordinación autorizada · Urgencias 112 /
+            024
+          </span>
           <div className="flex items-center gap-4 font-semibold">
             <Link to="/privacidad" className="hover:text-foreground">
               Privacidad y RGPD Art. 9
@@ -880,7 +951,8 @@ function TriageCommandView({
       if (queueFilter === "urgent" && tier !== "critical" && tier !== "preventive") return false;
       if (queueFilter === "green" && tier !== "green") return false;
       if (q) {
-        const hay = `${row.name} ${row.neighborhood} ${row.meds} ${row.key_contact_name}`.toLowerCase();
+        const hay =
+          `${row.name} ${row.neighborhood} ${row.meds} ${row.key_contact_name}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -897,7 +969,8 @@ function TriageCommandView({
         searchInputRef.current?.blur();
         return;
       }
-      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable)
+        return;
 
       if (e.key === "/") {
         e.preventDefault();
@@ -913,9 +986,7 @@ function TriageCommandView({
         const currentIdx = filtered.findIndex((r) => r.senior_id === selected?.senior_id);
         const delta = e.key === "j" || e.key === "ArrowDown" ? 1 : -1;
         const nextIdx =
-          currentIdx < 0
-            ? 0
-            : Math.min(filtered.length - 1, Math.max(0, currentIdx + delta));
+          currentIdx < 0 ? 0 : Math.min(filtered.length - 1, Math.max(0, currentIdx + delta));
         const nextRow = filtered[nextIdx];
         if (nextRow) onSelect(nextRow.senior_id);
       }
@@ -935,15 +1006,16 @@ function TriageCommandView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-card px-4 py-3 shadow-sm print:hidden">
         <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-success/15 text-success">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-success/15 text-emerald-800">
             <CheckCircle2 className="size-5" />
           </span>
           <div>
-            <p className="text-sm font-extrabold text-foreground">
-              Filtro IA Activo: {urgentCount} {urgentCount === 1 ? "caso prioritario" : "casos prioritarios"} · {greenCount}{" "}
-              en verde sin sobrecarga
+            <p className="text-sm font-extrabold text-foreground tabular-nums">
+              Filtro IA Activo: {urgentCount}{" "}
+              {urgentCount === 1 ? "caso prioritario" : "casos prioritarios"} · {greenCount} en
+              verde sin sobrecarga
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground tabular-nums">
               {summary?.filter_green_pct !== null && summary?.filter_green_pct !== undefined
                 ? `${summary.filter_green_pct}% de llamadas recientes en VERDE · Despacho medio: ${summary.avg_dispatch_min ?? "—"} min`
                 : "Los casos críticos y sin respuesta suben automáticamente arriba de la cola."}
@@ -963,8 +1035,10 @@ function TriageCommandView({
               type="button"
               aria-pressed={queueFilter === k}
               onClick={() => setQueueFilter(k)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
-                queueFilter === k ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground hover:bg-secondary/80"
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold tabular-nums transition-colors ${
+                queueFilter === k
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-foreground hover:bg-secondary/80"
               }`}
             >
               {lbl}
@@ -975,7 +1049,10 @@ function TriageCommandView({
 
       <div className="grid gap-4 lg:grid-cols-[350px_1fr] xl:grid-cols-[390px_1fr]">
         {/* Left Queue */}
-        <section data-console-queue="true" className="flex flex-col overflow-hidden rounded-3xl border bg-card shadow-sm print:hidden">
+        <section
+          data-console-queue="true"
+          className="flex flex-col overflow-hidden rounded-3xl border bg-card shadow-sm print:hidden"
+        >
           <div className="border-b p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
@@ -988,7 +1065,7 @@ function TriageCommandView({
                 aria-label="Buscar en cola de triaje"
                 className="h-9 w-full rounded-xl border bg-background pr-16 pl-9 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
-              <kbd className="pointer-events-none absolute top-2 right-2.5 hidden rounded border bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground sm:inline-block">
+              <kbd className="pointer-events-none absolute top-2 right-2.5 hidden rounded border bg-secondary px-1.5 py-0.5 font-mono text-[11px] font-bold text-muted-foreground sm:inline-block">
                 / · J/K
               </kbd>
             </div>
@@ -996,76 +1073,95 @@ function TriageCommandView({
 
           <div className="max-h-[74vh] divide-y overflow-y-auto">
             {filtered.length === 0 ? (
-              <p className="p-6 text-center text-xs text-muted-foreground">No hay personas en este filtro.</p>
+              <p className="p-6 text-center text-xs text-muted-foreground">
+                No hay personas en este filtro.
+              </p>
             ) : (
               filtered.map((row) => {
-                const { tier, label } = classifyUrgencyTier(row);
+                const { tier } = classifyUrgencyTier(row);
                 const sla = computeSlaStatus(row.active_alert_created_at, row.active_alert_mood);
                 const isSelected = selected?.senior_id === row.senior_id;
+                const tierLabel =
+                  tier === "critical"
+                    ? "Crítico"
+                    : tier === "preventive"
+                      ? "Preventivo"
+                      : tier === "green"
+                        ? "Verde"
+                        : "Sin llamada hoy";
                 const badgeTone =
                   tier === "critical"
-                    ? "bg-destructive text-destructive-foreground"
+                    ? "bg-destructive/15 text-destructive"
                     : tier === "preventive"
-                    ? "bg-warning text-warning-foreground"
-                    : tier === "green"
-                    ? "bg-success text-success-foreground"
-                    : "bg-muted text-muted-foreground";
+                      ? "bg-amber-500/15 text-amber-800"
+                      : tier === "green"
+                        ? "bg-success/15 text-emerald-800"
+                        : "bg-secondary text-foreground";
 
                 return (
                   <button
                     key={row.senior_id}
                     type="button"
+                    aria-pressed={isSelected}
                     onClick={() => onSelect(row.senior_id)}
                     className={`w-full p-3.5 text-left transition-colors ${
-                      isSelected ? "bg-primary/8 ring-1 ring-inset ring-primary/30" : "hover:bg-secondary/50"
+                      isSelected
+                        ? "bg-primary/8 ring-1 ring-inset ring-primary/30"
+                        : "hover:bg-secondary/50"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2.5">
                         <PersonAvatar id={row.senior_id} name={row.name} small />
-                        <div className="min-w-0">
-                          <p className="truncate text-sm font-extrabold text-foreground">
-                            {row.name}
-                            {row.age ? `, ${row.age}` : ""}
-                          </p>
-                          <p className="truncate text-[11px] text-muted-foreground">
-                            {row.neighborhood || "Chamberí"} · {!row.schedule_active ? "En pausa" : "Llamada diaria"}
-                          </p>
-                        </div>
-                      </div>
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${badgeTone}`}>
-                        {label}
+                        <span className="truncate text-sm font-extrabold text-foreground">
+                          {row.name}
+                          {row.age ? `, ${row.age}` : ""}
+                        </span>
                       </span>
-                    </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badgeTone}`}
+                      >
+                        {tierLabel}
+                      </span>
+                    </span>
 
-                    {(row.latest_headline || row.active_alert_summary) && (
-                      <p className="mt-2 line-clamp-2 text-xs text-foreground/85">
-                        {row.active_alert_summary || row.latest_headline}
-                      </p>
+                    <span className="mt-1 block truncate text-[11px] font-medium text-muted-foreground">
+                      {row.neighborhood || "Chamberí"} ·{" "}
+                      {!row.schedule_active ? "En pausa" : "Llamada diaria"}
+                    </span>
+
+                    {(row.active_alert_summary ||
+                      row.latest_headline ||
+                      row.active_alert_id ||
+                      row.active_alert_volunteer_name) && (
+                      <span className="mt-1.5 flex items-center justify-between gap-2">
+                        <span className="min-w-0 flex-1 line-clamp-1 text-xs text-foreground/85">
+                          {row.active_alert_summary || row.latest_headline || "Seguimiento activo"}
+                        </span>
+                        {(row.active_alert_id || row.active_alert_volunteer_name) && (
+                          <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-semibold">
+                            {row.active_alert_id && (
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums ${
+                                  sla.level === "critical_60"
+                                    ? "bg-destructive/15 text-destructive"
+                                    : sla.level === "warning_30"
+                                      ? "bg-amber-500/15 text-amber-800"
+                                      : "bg-secondary text-foreground"
+                                }`}
+                              >
+                                <Clock className="size-3 shrink-0" /> {sla.label}
+                              </span>
+                            )}
+                            {row.active_alert_volunteer_name && (
+                              <span className="max-w-24 truncate rounded-md bg-primary/10 px-1.5 py-0.5 text-primary">
+                                Vol: {row.active_alert_volunteer_name}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                      </span>
                     )}
-
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-muted-foreground">
-                      {row.active_alert_id && (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 ${
-                            sla.level === "critical_60"
-                              ? "bg-destructive/15 text-destructive"
-                              : sla.level === "warning_30"
-                              ? "bg-warning/15 text-warning"
-                              : "bg-secondary text-foreground"
-                          }`}
-                        >
-                          <Clock className="size-3" /> Espera {sla.label}
-                        </span>
-                      )}
-                      {row.active_alert_volunteer_name && (
-                        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-primary">
-                          Vol: {row.active_alert_volunteer_name}
-                        </span>
-                      )}
-                      {row.latest_ucla_score !== null && <span>UCLA: {row.latest_ucla_score}/9</span>}
-                      {row.latest_yesavage_score !== null && <span>GDS-5: {row.latest_yesavage_score}/5</span>}
-                    </div>
                   </button>
                 );
               })
@@ -1124,7 +1220,7 @@ function SeniorCommandDetail({
       toast.success(
         nextPaused
           ? `Llamada diaria de ${senior.name} pausada (sin falsas alarmas)`
-          : `Llamada diaria reactivada para ${senior.name}`
+          : `Llamada diaria reactivada para ${senior.name}`,
       );
       await qc.invalidateQueries({ queryKey: ["console"] });
     } catch {
@@ -1151,7 +1247,10 @@ function SeniorCommandDetail({
                 </span>
                 {senior.birthday && <span>· Cumpleaños: {senior.birthday}</span>}
                 {senior.phone && (
-                  <a href={`tel:${senior.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 font-bold text-primary hover:underline">
+                  <a
+                    href={`tel:${senior.phone.replace(/[^\d+]/g, "")}`}
+                    className="inline-flex items-center gap-1 font-bold text-primary hover:underline"
+                  >
                     <Phone className="size-3.5" /> {senior.phone}
                   </a>
                 )}
@@ -1190,11 +1289,11 @@ function SeniorCommandDetail({
             >
               {senior.schedule_active ? (
                 <>
-                  <PauseCircle className="size-4 text-warning" /> Pausar
+                  <PauseCircle className="size-4 text-amber-800" /> Pausar
                 </>
               ) : (
                 <>
-                  <PlayCircle className="size-4 text-success" /> Reanudar
+                  <PlayCircle className="size-4 text-emerald-800" /> Reanudar
                 </>
               )}
             </button>
@@ -1221,7 +1320,9 @@ function SeniorCommandDetail({
             <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
               <Activity className="size-3.5 text-primary" /> Citas & Agenda
             </span>
-            <p className="mt-1 font-semibold text-foreground">{senior.appointments || "Sin citas próximas"}</p>
+            <p className="mt-1 font-semibold text-foreground">
+              {senior.appointments || "Sin citas próximas"}
+            </p>
           </div>
           <div className="rounded-2xl border bg-background/70 p-3 text-xs">
             <span className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
@@ -1232,7 +1333,10 @@ function SeniorCommandDetail({
               {senior.key_contact_phone && (
                 <>
                   {" · "}
-                  <a href={`tel:${senior.key_contact_phone.replace(/[^\d+]/g, "")}`} className="font-bold text-primary underline">
+                  <a
+                    href={`tel:${senior.key_contact_phone.replace(/[^\d+]/g, "")}`}
+                    className="font-bold text-primary underline"
+                  >
                     {senior.key_contact_phone}
                   </a>
                 </>
@@ -1248,11 +1352,11 @@ function SeniorCommandDetail({
               sla.level === "critical_60"
                 ? "border-destructive/40 bg-destructive/10 text-destructive"
                 : sla.level === "warning_30"
-                ? "border-warning/40 bg-warning/15 text-foreground"
-                : "border-primary/25 bg-primary/5 text-primary"
+                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                  : "border-primary/25 bg-primary/5 text-primary"
             }`}
           >
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-2 tabular-nums">
               <Clock className="size-4 shrink-0" />
               SLA Aviso activo ({sla.label}): {sla.protocolHint}
             </span>
@@ -1268,11 +1372,18 @@ function SeniorCommandDetail({
         )}
 
         {/* Dossier View Tabs */}
-        <div className="flex flex-wrap gap-1.5 border-t pt-3 print:hidden">
+        <div
+          role="group"
+          aria-label="Vistas del expediente"
+          className="flex flex-wrap gap-1.5 border-t pt-3 print:hidden"
+        >
           {(
             [
               ["resumen", "Resumen, Informe & Despacho"],
-              ["curva", `Curva Clínica & Memoria (${logs.filter((l) => l.status === "completada").length})`],
+              [
+                "curva",
+                `Curva Clínica & Memoria (${logs.filter((l) => l.status === "completada").length})`,
+              ],
               ["bitacora", "Bitácora & Prescripción Social"],
               ["auditoria", "Auditoría & Transcripción QA"],
             ] as const
@@ -1280,9 +1391,12 @@ function SeniorCommandDetail({
             <button
               key={id}
               type="button"
+              aria-pressed={detailTab === id}
               onClick={() => setDetailTab(id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
-                detailTab === id ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground hover:bg-secondary/80"
+              className={`rounded-xl px-3.5 py-2 text-xs font-bold tabular-nums transition-colors ${
+                detailTab === id
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-secondary text-foreground hover:bg-secondary/80"
               }`}
             >
               {label}
@@ -1303,7 +1417,9 @@ function SeniorCommandDetail({
                 } else if (actionType === "open_dossier") {
                   setDetailTab("bitacora");
                 } else {
-                  toast.info("Usa el panel de Despacho superior para asignar o coordinar el voluntario cercano.");
+                  toast.info(
+                    "Usa el panel de Despacho superior para asignar o coordinar el voluntario cercano.",
+                  );
                 }
               }}
             />
@@ -1316,7 +1432,9 @@ function SeniorCommandDetail({
               log={latestLog}
               showExecutiveOnly={false}
               keyContact={{ name: senior.key_contact_name, phone: senior.key_contact_phone }}
-              onRetryCall={() => void navigate({ to: "/llamada", search: { sid: senior.senior_id } })}
+              onRetryCall={() =>
+                void navigate({ to: "/llamada", search: { sid: senior.senior_id } })
+              }
             />
           ) : (
             <div className="rounded-3xl border bg-card p-6 text-xs text-muted-foreground">
@@ -1354,8 +1472,11 @@ function CensusTableView({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const neighborhoods = useMemo(
-    () => [...new Set(census.map((r) => r.neighborhood.trim() || "Sin barrio"))].sort((a, b) => a.localeCompare(b, "es")),
-    [census]
+    () =>
+      [...new Set(census.map((r) => r.neighborhood.trim() || "Sin barrio"))].sort((a, b) =>
+        a.localeCompare(b, "es"),
+      ),
+    [census],
   );
 
   const filtered = useMemo(() => {
@@ -1364,9 +1485,11 @@ function CensusTableView({
       const { tier } = classifyUrgencyTier(r);
       if (tierFilter === "paused" && r.schedule_active) return false;
       if (tierFilter !== "all" && tierFilter !== "paused" && tier !== tierFilter) return false;
-      if (barrioFilter !== "all" && (r.neighborhood.trim() || "Sin barrio") !== barrioFilter) return false;
+      if (barrioFilter !== "all" && (r.neighborhood.trim() || "Sin barrio") !== barrioFilter)
+        return false;
       if (q) {
-        const hay = `${r.name} ${r.neighborhood} ${r.phone} ${r.meds} ${r.key_contact_name}`.toLowerCase();
+        const hay =
+          `${r.name} ${r.neighborhood} ${r.phone} ${r.meds} ${r.key_contact_name}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1445,18 +1568,39 @@ function CensusTableView({
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-3xl border bg-card shadow-sm">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label="Tabla de censo de personas mayores"
+        className="overflow-x-auto rounded-3xl border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      >
         <table className="w-full text-left text-xs">
           <thead className="border-b bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
             <tr>
-              <th className="px-4 py-3">Persona mayor</th>
-              <th className="px-3 py-3">Barrio</th>
-              <th className="px-3 py-3">Semáforo & Triaje</th>
-              <th className="px-3 py-3">UCLA · GDS-5 · Léxico</th>
-              <th className="px-3 py-3">Adherencia</th>
-              <th className="px-3 py-3">Llamada diaria</th>
-              <th className="px-3 py-3">Llave</th>
-              <th className="px-4 py-3 text-right">Acciones</th>
+              <th scope="col" className="px-4 py-3">
+                Persona mayor
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Barrio
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Semáforo & Triaje
+              </th>
+              <th scope="col" className="px-3 py-3">
+                UCLA · GDS-5 · Léxico
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Adherencia
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Llamada diaria
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Llave
+              </th>
+              <th scope="col" className="px-4 py-3 text-right">
+                Acciones
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -1471,12 +1615,12 @@ function CensusTableView({
                 const { tier, label } = classifyUrgencyTier(r);
                 const chipTone =
                   tier === "critical"
-                    ? "bg-destructive text-destructive-foreground"
+                    ? "bg-destructive/15 text-destructive"
                     : tier === "preventive"
-                    ? "bg-warning text-warning-foreground"
-                    : tier === "green"
-                    ? "bg-success text-success-foreground"
-                    : "bg-muted text-muted-foreground";
+                      ? "bg-amber-500/15 text-amber-800"
+                      : tier === "green"
+                        ? "bg-success/15 text-emerald-800"
+                        : "bg-muted text-muted-foreground";
                 return (
                   <tr key={r.senior_id} className="hover:bg-secondary/35">
                     <td className="px-4 py-3">
@@ -1484,28 +1628,34 @@ function CensusTableView({
                         {r.name}
                         {r.age ? `, ${r.age}` : ""}
                       </p>
-                      <p className="font-mono text-[11px] text-muted-foreground">{r.phone || "Sin teléfono"}</p>
+                      <p className="font-mono text-[11px] text-muted-foreground">
+                        {r.phone || "Sin teléfono"}
+                      </p>
                     </td>
                     <td className="px-3 py-3 font-semibold">{r.neighborhood || "—"}</td>
                     <td className="px-3 py-3">
-                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${chipTone}`}>
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold ${chipTone}`}
+                      >
                         {label}
                       </span>
                     </td>
-                    <td className="px-3 py-3 text-[11px] font-semibold">
+                    <td className="px-3 py-3 text-[11px] font-semibold tabular-nums">
                       UCLA: {r.latest_ucla_score ?? "—"} · GDS-5: {r.latest_yesavage_score ?? "—"} ·{" "}
                       {r.latest_riqueza_lexica !== null ? `${r.latest_riqueza_lexica}% léx.` : "—"}
                     </td>
-                    <td className="px-3 py-3 text-[11px] font-semibold">{r.latest_adherencia || "No evaluada"}</td>
+                    <td className="px-3 py-3 text-[11px] font-semibold">
+                      {r.latest_adherencia || "No evaluada"}
+                    </td>
                     <td className="px-3 py-3">
                       <button
                         type="button"
                         disabled={busyId === r.senior_id}
                         onClick={() => void togglePause(r)}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${
                           r.schedule_active
                             ? "bg-primary/10 text-primary hover:bg-primary/15"
-                            : "bg-warning/20 text-foreground hover:bg-warning/30"
+                            : "bg-amber-500/15 text-amber-800 hover:bg-amber-500/25"
                         }`}
                       >
                         {r.schedule_active ? (
@@ -1518,7 +1668,11 @@ function CensusTableView({
                       </button>
                     </td>
                     <td className="px-3 py-3 text-[11px]">
-                      {r.key_contact_name ? <span className="font-semibold">{r.key_contact_name}</span> : <span className="text-muted-foreground">—</span>}
+                      {r.key_contact_name ? (
+                        <span className="font-semibold">{r.key_contact_name}</span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
@@ -1629,22 +1783,42 @@ function VolunteersNetworkView({
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <section className="space-y-4 rounded-3xl border bg-card p-5 shadow-sm">
           <div>
-            <h2 className="text-lg font-black text-foreground">Red Comunitaria de Voluntarios («Voy yo»)</h2>
+            <h2 className="text-lg font-black text-foreground">
+              Red Comunitaria de Voluntarios («Voy yo»)
+            </h2>
             <p className="text-xs text-muted-foreground">
-              Voluntarios con app activa + directorio verificado de la asociación, visitas en curso y balance mensual.
+              Voluntarios con app activa + directorio verificado de la asociación, visitas en curso
+              y balance mensual.
             </p>
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border">
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label="Tabla de red comunitaria de voluntarios"
+            className="overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
             <table className="w-full text-left text-xs">
               <thead className="border-b bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-2.5">Voluntario</th>
-                  <th className="px-3 py-2.5">Barrio</th>
-                  <th className="px-3 py-2.5">Canal</th>
-                  <th className="px-3 py-2.5">En curso</th>
-                  <th className="px-3 py-2.5">Visitas (30d)</th>
-                  <th className="px-4 py-2.5 text-right">Estado</th>
+                  <th scope="col" className="px-4 py-2.5">
+                    Voluntario
+                  </th>
+                  <th scope="col" className="px-3 py-2.5">
+                    Barrio
+                  </th>
+                  <th scope="col" className="px-3 py-2.5">
+                    Canal
+                  </th>
+                  <th scope="col" className="px-3 py-2.5">
+                    En curso
+                  </th>
+                  <th scope="col" className="px-3 py-2.5">
+                    Visitas (30d)
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-right">
+                    Estado
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -1660,32 +1834,39 @@ function VolunteersNetworkView({
                       <td className="px-4 py-2.5">
                         <p className="font-bold text-foreground">{v.name}</p>
                         {v.phone && (
-                          <a href={`tel:${v.phone.replace(/[^\d+]/g, "")}`} className="font-mono text-[11px] text-primary hover:underline">
+                          <a
+                            href={`tel:${v.phone.replace(/[^\d+]/g, "")}`}
+                            className="font-mono text-[11px] text-primary hover:underline"
+                          >
                             {v.phone}
                           </a>
                         )}
                       </td>
                       <td className="px-3 py-2.5 font-semibold">{v.neighborhood || "Chamberí"}</td>
                       <td className="px-3 py-2.5">
-                        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-bold">
+                        <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-bold">
                           {v.source === "profile" ? "App «Voy yo»" : "Directorio ONG"}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 font-bold">{v.active_visits}</td>
-                      <td className="px-3 py-2.5 font-bold text-primary">{v.completed_30d}</td>
+                      <td className="px-3 py-2.5 font-bold tabular-nums">{v.active_visits}</td>
+                      <td className="px-3 py-2.5 font-bold text-primary tabular-nums">
+                        {v.completed_30d}
+                      </td>
                       <td className="px-4 py-2.5 text-right">
                         {v.source === "directory" ? (
                           <button
                             type="button"
                             onClick={() => void toggleAvailability(v.id, v.available, v.name)}
-                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                              v.available ? "bg-success/15 text-success" : "bg-muted text-muted-foreground"
+                            className={`inline-flex min-h-6 items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                              v.available
+                                ? "bg-success/15 text-emerald-800"
+                                : "bg-muted text-muted-foreground"
                             }`}
                           >
                             {v.available ? "Disponible" : "En pausa"}
                           </button>
                         ) : (
-                          <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-[10px] font-bold text-success">
+                          <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
                             Activo app
                           </span>
                         )}
@@ -1699,7 +1880,10 @@ function VolunteersNetworkView({
         </section>
 
         <div className="space-y-4">
-          <form onSubmit={(e) => void addVolunteer(e)} className="space-y-3 rounded-3xl border bg-card p-5 shadow-sm">
+          <form
+            onSubmit={(e) => void addVolunteer(e)}
+            className="space-y-3 rounded-3xl border bg-card p-5 shadow-sm"
+          >
             <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
               <Plus className="size-4 text-primary" /> Alta rápida de voluntario
             </h3>
@@ -1740,19 +1924,22 @@ function VolunteersNetworkView({
           <section className="space-y-2.5 rounded-3xl border bg-card p-5 shadow-sm">
             <h3 className="text-sm font-extrabold text-foreground">Desiertos de Cobertura</h3>
             {coverage.map((c) => (
-              <div key={c.neighborhood} className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs">
+              <div
+                key={c.neighborhood}
+                className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
+              >
                 <div>
                   <p className="font-bold">{c.neighborhood}</p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
                     {c.seniorsCount} mayores · {c.volunteersAvailable} voluntarios
                   </p>
                 </div>
                 {c.coverageGap ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5 text-[10px] font-bold text-destructive">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-destructive">
                     <AlertTriangle className="size-3" /> {c.ratioLabel}
                   </span>
                 ) : (
-                  <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-bold text-success">
+                  <span className="rounded-full bg-success/15 px-2.5 py-0.5 text-[11px] font-bold tabular-nums text-emerald-800">
                     {c.ratioLabel}
                   </span>
                 )}
@@ -1766,7 +1953,7 @@ function VolunteersNetworkView({
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
         <section className="space-y-3 rounded-3xl border bg-card p-5 shadow-sm">
           <div>
-            <h3 className="flex items-center gap-1.5 text-base font-black text-foreground">
+            <h3 className="flex items-center gap-1.5 text-base font-black text-foreground tabular-nums">
               <Compass className="size-4 text-primary" />
               Catálogo de Prescripción Social del Barrio ({resources.length})
             </h3>
@@ -1776,7 +1963,10 @@ function VolunteersNetworkView({
           </div>
           <div className="grid gap-2.5 sm:grid-cols-2">
             {resources.map((r) => (
-              <div key={r.id} className="rounded-2xl border bg-background/70 p-3.5 text-xs space-y-1">
+              <div
+                key={r.id}
+                className="rounded-2xl border bg-background/70 p-3.5 text-xs space-y-1"
+              >
                 <p className="font-bold text-foreground">{r.name}</p>
                 <p className="font-semibold text-primary">
                   {r.neighborhood} · {r.schedule}
@@ -1787,7 +1977,10 @@ function VolunteersNetworkView({
           </div>
         </section>
 
-        <form onSubmit={(e) => void addResource(e)} className="space-y-3 rounded-3xl border bg-card p-5 shadow-sm">
+        <form
+          onSubmit={(e) => void addResource(e)}
+          className="space-y-3 rounded-3xl border bg-card p-5 shadow-sm"
+        >
           <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
             <Plus className="size-4 text-primary" /> Añadir recurso del barrio
           </h3>
@@ -1966,7 +2159,8 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
             Pruebas de Eventos Webhook & Trazabilidad B2B
           </h3>
           <p className="text-[11px] text-muted-foreground">
-            Dispara presets reales firmados con `X-OYE-Signature` (HMAC-SHA256) y audita cada entrega multi-tenant.
+            Dispara presets reales firmados con `X-OYE-Signature` (HMAC-SHA256) y audita cada
+            entrega multi-tenant.
           </p>
         </div>
         <button
@@ -2039,7 +2233,11 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
             onClick={() => void handleDispatch()}
             className="inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
           >
-            {dispatching ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+            {dispatching ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <Send className="size-3.5" />
+            )}
             Probar evento
           </button>
         </div>
@@ -2053,13 +2251,13 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
                 : "border-rose-200 bg-rose-50 text-rose-900"
             }`}
           >
-            <span className="font-bold">
+            <span className="font-bold tabular-nums">
               HTTP {lastResult.status} · {lastResult.latencyMs} ms
               {lastResult.simulated ? " · Simulación Demo Segura" : ""}
             </span>
             {lastResult.error && <span className="ml-2">{lastResult.error}</span>}
             {lastResult.preview && (
-              <p className="mt-1 truncate font-mono text-[10px] opacity-80">{lastResult.preview}</p>
+              <p className="mt-1 truncate font-mono text-[11px]">{lastResult.preview}</p>
             )}
           </div>
         )}
@@ -2071,21 +2269,37 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
           <h4 className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
             Historial Auditable de Entregas Webhook
           </h4>
-          <span className="text-[11px] font-semibold text-muted-foreground">
+          <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
             Últimas {deliveries.length} entregas
           </span>
         </div>
 
-        <div tabIndex={0} aria-label="Tabla de historial auditable de entregas webhook" className="overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <div
+          tabIndex={0}
+          aria-label="Tabla de historial auditable de entregas webhook"
+          className="overflow-x-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        >
           <table className="w-full text-left text-xs">
             <thead className="border-b bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
               <tr>
-                <th scope="col" className="px-3.5 py-2.5">Fecha / Hora</th>
-                <th scope="col" className="px-3 py-2.5">Evento</th>
-                <th scope="col" className="px-3 py-2.5">Endpoint</th>
-                <th scope="col" className="px-3 py-2.5">Estado HTTP</th>
-                <th scope="col" className="px-3 py-2.5">Latencia</th>
-                <th scope="col" className="px-3.5 py-2.5">Prefijo HMAC</th>
+                <th scope="col" className="px-3.5 py-2.5">
+                  Fecha / Hora
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Evento
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Endpoint
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Estado HTTP
+                </th>
+                <th scope="col" className="px-3 py-2.5">
+                  Latencia
+                </th>
+                <th scope="col" className="px-3.5 py-2.5">
+                  Prefijo HMAC
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -2107,7 +2321,8 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
               ) : deliveries.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-6 text-center text-muted-foreground">
-                    Sin entregas webhook registradas todavía. Ejecuta una prueba arriba para generar el primer registro auditable.
+                    Sin entregas webhook registradas todavía. Ejecuta una prueba arriba para generar
+                    el primer registro auditable.
                   </td>
                 </tr>
               ) : (
@@ -2121,7 +2336,7 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
                   });
                   return (
                     <tr key={d.id} className="hover:bg-secondary/35">
-                      <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground">
+                      <td className="whitespace-nowrap px-3.5 py-2.5 font-mono text-[11px] text-muted-foreground tabular-nums">
                         {formattedTs}
                       </td>
                       <td className="px-3 py-2.5">
@@ -2130,20 +2345,26 @@ function WebhookAuditDispatchCard({ census }: { census: ConsoleCensusRow[] }) {
                         </span>
                       </td>
                       <td className="max-w-xs px-3 py-2.5">
-                        <p className="truncate font-mono text-[11px] text-foreground" title={d.target_url}>
+                        <p
+                          className="truncate font-mono text-[11px] text-foreground"
+                          title={d.target_url}
+                        >
                           {d.target_url}
                         </p>
                         {!d.ok && d.error_message && (
-                          <p className="truncate text-[10px] text-destructive" title={d.error_message}>
+                          <p
+                            className="truncate text-[11px] text-destructive"
+                            title={d.error_message}
+                          >
                             {d.error_message}
                           </p>
                         )}
                       </td>
                       <td className="px-3 py-2.5">
                         <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
                             d.ok
-                              ? "bg-emerald-500/15 text-emerald-700"
+                              ? "bg-emerald-500/15 text-emerald-800"
                               : "bg-destructive/15 text-destructive"
                           }`}
                         >
