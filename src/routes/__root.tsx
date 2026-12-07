@@ -11,6 +11,7 @@ import {
 import { Splash } from "@/components/splash";
 import { useEffect, type ReactNode } from "react";
 
+import * as Sentry from "@sentry/tanstackstart-react";
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -64,6 +65,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
+    Sentry.captureException(error);
   }, [error]);
 
   return (

@@ -5,6 +5,7 @@
 //     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { sentryTanstackStart } from "@sentry/tanstackstart-react/vite";
 
 if (!process.env["NITRO_PRESET"]) {
   if (process.env["VERCEL"]) {
@@ -20,4 +21,18 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  plugins: [
+    ...sentryTanstackStart({
+      org: "oye-uu",
+      project: "oye-platform",
+      sentryUrl: "https://de.sentry.io",
+      ...(process.env["SENTRY_AUTH_TOKEN"]
+        ? { authToken: process.env["SENTRY_AUTH_TOKEN"] }
+        : { sourcemaps: { disable: true } }),
+      silent: !process.env["SENTRY_AUTH_TOKEN"],
+      errorHandler: (err) => {
+        console.warn("[sentry] build plugin warning:", err.message);
+      },
+    }),
+  ],
 });

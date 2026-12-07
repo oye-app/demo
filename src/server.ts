@@ -1,7 +1,12 @@
 import "./lib/error-capture";
+import { initServerSentry } from "./instrument.server";
 
+import * as Sentry from "@sentry/tanstackstart-react";
+import { wrapFetchWithSentry } from "@sentry/tanstackstart-react";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+
+initServerSentry();
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -28,7 +33,9 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  const captured = consumeLastCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`);
+  console.error(captured);
+  Sentry.captureException(captured);
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -48,8 +55,10 @@ function applySecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
   if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "DENY");
-  if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  if (!headers.has("Permissions-Policy")) headers.set("Permissions-Policy", "camera=(), geolocation=()");
+  if (!headers.has("Referrer-Policy"))
+    headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (!headers.has("Permissions-Policy"))
+    headers.set("Permissions-Policy", "camera=(), geolocation=()");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -57,15 +66,16 @@ function applySecurityHeaders(response: Response): Response {
   });
 }
 
-export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+const sentryEntry = wrapFetchWithSentry({
+  async fetch(request: Request, opts?: { env?: unknown; ctx?: unknown }) {
     try {
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await handler.fetch(request, opts?.env, opts?.ctx);
       const normalized = await normalizeCatastrophicSsrResponse(response);
       return applySecurityHeaders(normalized);
     } catch (error) {
       console.error(error);
+      Sentry.captureException(error);
       return applySecurityHeaders(
         new Response(renderErrorPage(), {
           status: 500,
@@ -73,5 +83,11 @@ export default {
         }),
       );
     }
+  },
+});
+
+export default {
+  fetch(request: Request, env?: unknown, ctx?: unknown) {
+    return sentryEntry.fetch(request, { env, ctx });
   },
 };
