@@ -239,7 +239,7 @@ export function ClinicalTrajectoryChart({
       <section className="rounded-3xl border bg-card p-5 shadow-sm space-y-3">
         <div>
           <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-            <BookOpen className="size-4 text-primary" />
+            <BookOpen className="size-4 text-primary" aria-hidden="true" />
             Cápsula de Historia de Vida & Frases Literales ({quotes.length})
           </h3>
           <p className="text-[11px] text-muted-foreground">
@@ -260,12 +260,18 @@ export function ClinicalTrajectoryChart({
                 className="rounded-2xl border bg-secondary/35 p-3.5 text-xs space-y-1.5"
               >
                 <p className="flex items-start gap-1.5 font-semibold italic text-foreground">
-                  <MessageSquareQuote className="mt-0.5 size-3.5 shrink-0 text-primary" />
+                  <MessageSquareQuote
+                    className="mt-0.5 size-3.5 shrink-0 text-primary"
+                    aria-hidden="true"
+                  />
                   <span>«{q.quote}»</span>
                 </p>
                 {q.memoryHighlight && (
                   <p className="flex items-start gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-[11px] font-medium text-amber-950">
-                    <Sparkles className="mt-0.5 size-3 shrink-0 text-amber-600" />
+                    <Sparkles
+                      className="mt-0.5 size-3 shrink-0 text-amber-700"
+                      aria-hidden="true"
+                    />
                     <span>
                       <strong>Recuerdo:</strong> {q.memoryHighlight}
                     </span>

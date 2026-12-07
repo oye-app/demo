@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Calculator,
   Check,
@@ -25,6 +25,13 @@ export function CohortRoiSimulator() {
   const [baselineKey, setBaselineKey] = useState<BaselineBenchmarkKey>("telecare_es");
   const [orgName, setOrgName] = useState<string>("Organización Evaluadora");
   const [copiedProposal, setCopiedProposal] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const activePreset =
     ENTERPRISE_PRESETS.find((p) => p.id === activePresetId) ?? ENTERPRISE_PRESETS[0]!;
@@ -59,7 +66,8 @@ export function CohortRoiSimulator() {
       .writeText(md)
       .then(() => {
         setCopiedProposal(true);
-        setTimeout(() => setCopiedProposal(false), 2200);
+        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = setTimeout(() => setCopiedProposal(false), 2200);
       })
       .catch(() => {});
   }

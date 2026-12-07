@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -37,6 +37,13 @@ export function AnalyticsPanel({
   qaMetrics?: ConsoleQaMetrics | null;
 }) {
   const [copiedDossier, setCopiedDossier] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
   const coverage = computeDistrictCoverage(census, volunteers);
   const economics = computeCohortUnitEconomics(summary, census.length);
   const payerEvidence = computeB2BPayerEvidenceReport({ census, summary, qaMetrics });
@@ -348,7 +355,8 @@ export function AnalyticsPanel({
                 .then(() => {
                   setCopiedDossier(true);
                   toast.success("Dossier ejecutivo B2B copiado");
-                  setTimeout(() => setCopiedDossier(false), 2000);
+                  if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+                  copyTimerRef.current = setTimeout(() => setCopiedDossier(false), 2000);
                 })
                 .catch(() => toast.error("No se pudo copiar el dossier"));
             }}

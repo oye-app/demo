@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
@@ -122,6 +122,13 @@ export function LivePipelineTester({
   const [inboundResult, setInboundResult] = useState<InboundResult | null>(null);
   const [midCallResult, setMidCallResult] = useState<MidCallResult | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const supabaseUrl =
     (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) ||
@@ -273,7 +280,8 @@ export function LivePipelineTester({
               .writeText(activeEndpointUrl)
               .then(() => {
                 setCopiedUrl(true);
-                setTimeout(() => setCopiedUrl(false), 1800);
+                if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+                copyTimerRef.current = setTimeout(() => setCopiedUrl(false), 1800);
               })
               .catch(() => {});
           }}

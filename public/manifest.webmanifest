@@ -1,0 +1,26 @@
+{
+  "name": "OYE · Acompañamiento telefónico preventivo",
+  "short_name": "OYE",
+  "description": "Acompañamiento telefónico cercano por voz IA y red vecinal para personas mayores que viven solas.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0C6BC5",
+  "background_color": "#F4F8FC",
+  "lang": "es-ES",
+  "categories": ["health", "medical", "social"],
+  "icons": [
+    {
+      "src": "/icon-oye.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}

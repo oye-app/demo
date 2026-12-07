@@ -1,5 +1,5 @@
 # OYE · Person focus
-- [ ] Edición desde el nombre y eliminación confirmada con pruebas del flujo.
+- [x] Edición desde el nombre y eliminación confirmada con pruebas del flujo.
 - [x] Alta inmediata de personas solo en demo, Carmen disponible y pruebas del flujo.
 - [x] Remove Lovable login option and collect validated phone and age in person requests.
 - [x] Clean visible person names and add ID-scoped portraits to selectors and personal headers.

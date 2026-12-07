@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Code2, Copy, Download } from "lucide-react";
 import { toast } from "sonner";
 import { buildFhirR4Bundle, buildNativeTriagePayload, type ConsoleCensusRow } from "@/lib/console";
@@ -7,6 +7,13 @@ export function FhirViewerCard({ census }: { census: ConsoleCensusRow[] }) {
   const [selectedId, setSelectedId] = useState(census[0]?.senior_id ?? "");
   const [format, setFormat] = useState<"native" | "fhir">("fhir");
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const row = census.find((r) => r.senior_id === selectedId) ?? census[0] ?? null;
   const payload = row
@@ -23,7 +30,8 @@ export function FhirViewerCard({ census }: { census: ConsoleCensusRow[] }) {
       await navigator.clipboard.writeText(jsonText);
       setCopied(true);
       toast.success(format === "fhir" ? "Bundle FHIR R4 copiado" : "Webhook JSON OYE copiado");
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("No se pudo copiar el JSON");
     }
