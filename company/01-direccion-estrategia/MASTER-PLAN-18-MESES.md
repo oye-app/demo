@@ -28,8 +28,8 @@
   - `[HECHO]` Movida la extensión `pg_net` fuera de `public` al esquema `extensions` (`0014_extension_in_public` resuelto en vivo) y consolidadas las 7 políticas RLS múltiples (`0006_multiple_permissive_policies` → `0` warnings).
   - `[BLOQUEADO PLAN FREE]` Activar `Auth Leaked Password Protection` (HaveIBeenPwned) en Supabase Auth requiere plan Pro de Supabase.
 - **Gate obligatorio de telefonía:**
-  - `[HECHO]` Edge Functions operativas en el repositorio (`analyze-call v18`, `inbound-call-context v4`, `mid-call-alert v3`, `sla-watchdog v3`, `start-call v1`) con verificación criptográfica y bloqueo nocturno `22:00–07:59` (`Europe/Madrid`).
-  - `[PENDIENTE]` Configurar región **Twilio EEA**, priorizar números fijos frente a móviles internacionales y enlazar en producción Make/ElevenLabs los webhooks firmados + cron externo de `sla-watchdog` (`x-cron-secret`).
+  - `[HECHO]` Edge Functions operativas en el repositorio (`analyze-call` con detección ampliada de buzón español y parser lineal anti-ReDoS, `inbound-call-context v4`, `mid-call-alert v5`, `sla-watchdog v3`, `start-call v1`) + SDK `@elevenlabs/elevenlabs-js` integrado en `/api/start-call` ([elevenlabs.server.ts](../../src/lib/elevenlabs.server.ts)) con aislamiento estricto de demo/tenant/RGPD y agente `OYE Check-in` (`agtvrsn_1601m9az0wgnf1n8x8q47dj6hwry`) actualizado con memoria longitudinal y saludo sin huecos.
+  - `[PENDIENTE]` Configurar región **Twilio EEA**, priorizar números fijos frente a móviles internacionales, desplegar `analyze-call` v19 en Supabase y enlazar en producción Make/ElevenLabs los webhooks firmados + cron externo de `sla-watchdog` (`x-cron-secret`).
 - **Gate de calidad técnico:**
   - `[HECHO]` Resueltas las aserciones de `src/test/call-logs.test.tsx`, corregido `TS4111` en `vite.config.ts` y añadida batería de seguridad y readiness (`security-hardening.test.ts`, `production-readiness.test.ts`).
   - `[HECHO]` Suite smoke E2E real en Google Chrome (`playwright.config.ts` / `e2e/oye-critical.spec.ts` para Desktop y Móvil) + monitor de uptime y alertas en **Sentry EU (`oye-platform`)**.

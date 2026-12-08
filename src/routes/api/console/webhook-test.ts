@@ -1,10 +1,13 @@
 import dns from "node:dns/promises";
-import https from "node:https";
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { isPrivateOrReservedIp, signPayloadHmacSha256, validateWebhookTargetUrl } from "@/lib/console";
+import {
+  isPrivateOrReservedIp,
+  signPayloadHmacSha256,
+  validateWebhookTargetUrl,
+} from "@/lib/console";
 
 const WEBHOOK_EVENT_TYPES = [
   "oye.test.ping",
@@ -15,10 +18,21 @@ const WEBHOOK_EVENT_TYPES = [
 
 const bodySchema = z.object({
   targetUrl: z.string().trim().url(),
-  payload: z.unknown(),
+  payload: z.unknown().refine((val) => val !== undefined, {
+    message: "payload es obligatorio",
+  }),
   secret: z.string().trim().min(4).max(128).optional().default("oye-b2b-sandbox-key"),
   event_type: z.enum(WEBHOOK_EVENT_TYPES).optional().default("oye.test.ping"),
 });
+
+function sanitizeAuditTargetUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    return `${parsed.origin}${parsed.pathname}`.slice(0, 400);
+  } catch {
+    return rawUrl.slice(0, 200);
+  }
+}
 
 async function recordWebhookDeliveryAudit(
   userClient: SupabaseClient<Database>,
@@ -30,7 +44,7 @@ async function recordWebhookDeliveryAudit(
     ok: boolean;
     errorMessage?: string;
     signaturePrefix: string;
-  }
+  },
 ): Promise<void> {
   try {
     const { error } = await userClient.rpc("console_record_webhook_delivery", {
@@ -48,67 +62,6 @@ async function recordWebhookDeliveryAudit(
   } catch (err) {
     console.warn("[api/console/webhook-test] Audit RPC exception:", err);
   }
-}
-
-function pinnedHttpsPost(opts: {
-  url: URL;
-  pinnedIp: string;
-  pinnedFamily: number;
-  bodyText: string;
-  headers: Record<string, string>;
-}): Promise<{ status: number; statusText: string; body: string }> {
-  return new Promise((resolve, reject) => {
-    const req = https.request(
-      {
-        protocol: "https:",
-        hostname: opts.url.hostname.replace(/^\[|\]$/g, ""),
-        port: opts.url.port ? Number(opts.url.port) : 443,
-        path: `${opts.url.pathname}${opts.url.search}`,
-        method: "POST",
-        headers: {
-          ...opts.headers,
-          Host: opts.url.host,
-          "Content-Length": Buffer.byteLength(opts.bodyText),
-        },
-        timeout: 5000,
-        // Pin the DNS-validated IP address directly on the TCP socket (prevents DNS rebinding TOCTOU)
-        lookup: (_hostname, options, cb) => {
-          const family = opts.pinnedFamily === 6 ? 6 : 4;
-          if (options && typeof options === "object" && "all" in options && options.all) {
-            (cb as unknown as (err: null, addresses: Array<{ address: string; family: number }>) => void)(null, [
-              { address: opts.pinnedIp, family },
-            ]);
-          } else {
-            cb(null, opts.pinnedIp, family);
-          }
-        },
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        let total = 0;
-        res.on("data", (chunk: Buffer) => {
-          if (total < 1024) {
-            chunks.push(chunk.subarray(0, 1024 - total));
-            total += chunk.length;
-          }
-        });
-        res.on("end", () => {
-          resolve({
-            status: res.statusCode ?? 0,
-            statusText: res.statusMessage ?? "",
-            body: Buffer.concat(chunks).toString("utf8").slice(0, 300),
-          });
-        });
-      }
-    );
-
-    req.on("timeout", () => {
-      req.destroy(new Error("Webhook timeout (5s)"));
-    });
-    req.on("error", reject);
-    req.write(opts.bodyText);
-    req.end();
-  });
 }
 
 export const Route = createFileRoute("/api/console/webhook-test")({
@@ -154,7 +107,10 @@ export const Route = createFileRoute("/api/console/webhook-test")({
 
         const { data: isOp, error: opErr } = await sb.rpc("is_console_operator");
         if (opErr || !isOp) {
-          return Response.json({ error: "Solo operadores autorizados de la Consola NGO" }, { status: 403 });
+          return Response.json(
+            { error: "Solo operadores autorizados de la Consola NGO" },
+            { status: 403 },
+          );
         }
 
         const { data: isDemoScope } = await sb.rpc("operator_is_demo_scope");
@@ -170,24 +126,36 @@ export const Route = createFileRoute("/api/console/webhook-test")({
         if (!parsed.success) {
           return Response.json(
             { error: "Parámetros inválidos", issues: parsed.error.issues },
-            { status: 400 }
+            { status: 400 },
           );
         }
 
-        const check = validateWebhookTargetUrl(parsed.data.targetUrl);
-        if (!check.ok) {
-          return Response.json({ error: check.reason }, { status: 400 });
-        }
-
         const bodyText = JSON.stringify(parsed.data.payload);
+        if (typeof bodyText !== "string") {
+          return Response.json({ error: "payload JSON no serializable" }, { status: 400 });
+        }
         if (bodyText.length > 100_000) {
           return Response.json({ error: "Payload demasiado grande (máx 100KB)." }, { status: 400 });
         }
 
         const timestamp = String(Math.floor(Date.now() / 1000));
         const signature = await signPayloadHmacSha256(bodyText, parsed.data.secret);
-        const targetOriginPath = check.url.origin + check.url.pathname;
         const eventType = parsed.data.event_type;
+
+        const check = validateWebhookTargetUrl(parsed.data.targetUrl);
+        if (!check.ok) {
+          await recordWebhookDeliveryAudit(sb, {
+            eventType,
+            targetUrl: sanitizeAuditTargetUrl(parsed.data.targetUrl),
+            latencyMs: 0,
+            ok: false,
+            errorMessage: check.reason,
+            signaturePrefix: signature.slice(0, 18),
+          });
+          return Response.json({ error: check.reason }, { status: 400 });
+        }
+
+        const targetOriginPath = check.url.origin + check.url.pathname;
 
         // Short-circuit public demo accounts BEFORE performing outbound DNS lookup or TCP connection
         if (isDemoScope) {
@@ -206,6 +174,7 @@ export const Route = createFileRoute("/api/console/webhook-test")({
             event_type: eventType,
             status: 200,
             statusText: "Demo Sandbox Simulated OK",
+            attempts: 1,
             latencyMs: 12,
             signature,
             timestamp,
@@ -220,32 +189,58 @@ export const Route = createFileRoute("/api/console/webhook-test")({
         try {
           const resolved = await dns.lookup(hostname, { all: true });
           if (!resolved.length || resolved.some((r) => isPrivateOrReservedIp(r.address))) {
+            await recordWebhookDeliveryAudit(sb, {
+              eventType,
+              targetUrl: targetOriginPath,
+              latencyMs: 0,
+              ok: false,
+              errorMessage: "SSRF blocked private/reserved DNS target",
+              signaturePrefix: signature.slice(0, 18),
+            });
             return Response.json(
               { error: "El destino resuelve a una red privada o no pública (bloqueado por SSRF)." },
-              { status: 400 }
+              { status: 400 },
             );
           }
           pinnedRecord = resolved[0]!;
         } catch {
-          return Response.json({ error: "No se pudo resolver el dominio HTTPS destino." }, { status: 400 });
+          await recordWebhookDeliveryAudit(sb, {
+            eventType,
+            targetUrl: targetOriginPath,
+            latencyMs: 0,
+            ok: false,
+            errorMessage: "DNS resolution failed",
+            signaturePrefix: signature.slice(0, 18),
+          });
+          return Response.json(
+            { error: "No se pudo resolver el dominio HTTPS destino." },
+            { status: 400 },
+          );
         }
 
+        const { deliverWithExponentialBackoff, pinnedHttpsPost } =
+          await import("@/lib/webhook-delivery.server");
         const t0 = Date.now();
         try {
-          const upstream = await pinnedHttpsPost({
-            url: check.url,
-            pinnedIp: pinnedRecord.address,
-            pinnedFamily: pinnedRecord.family,
-            bodyText,
-            headers: {
-              "Content-Type": "application/json",
-              "User-Agent": "OYE-Console-B2B-Webhook/1.0",
-              "X-OYE-Signature": signature,
-              "X-OYE-Timestamp": timestamp,
-            },
-          });
+          const upstream = await deliverWithExponentialBackoff(
+            () =>
+              pinnedHttpsPost({
+                url: check.url,
+                pinnedIp: pinnedRecord.address,
+                pinnedFamily: pinnedRecord.family,
+                bodyText,
+                maxDurationMs: 2500,
+                headers: {
+                  "Content-Type": "application/json",
+                  "User-Agent": "OYE-Console-B2B-Webhook/1.0",
+                  "X-OYE-Signature": signature,
+                  "X-OYE-Timestamp": timestamp,
+                },
+              }),
+            { maxAttempts: 3, baseDelayMs: 250, budgetMs: 8000 },
+          );
           const latencyMs = Date.now() - t0;
-          const ok = upstream.status >= 200 && upstream.status < 300;
+          const ok = upstream.ok;
           await recordWebhookDeliveryAudit(sb, {
             eventType,
             targetUrl: targetOriginPath,
@@ -260,6 +255,7 @@ export const Route = createFileRoute("/api/console/webhook-test")({
             event_type: eventType,
             status: upstream.status,
             statusText: upstream.statusText,
+            attempts: upstream.attempts,
             latencyMs,
             signature,
             timestamp,
@@ -268,8 +264,8 @@ export const Route = createFileRoute("/api/console/webhook-test")({
         } catch (err) {
           const latencyMs = Date.now() - t0;
           const errorMessage =
-            err instanceof Error && err.message === "Webhook timeout (5s)"
-              ? "Webhook timeout (5s)"
+            err instanceof Error && err.message.startsWith("Webhook timeout")
+              ? err.message
               : "Error de red al conectar con el webhook destino";
           await recordWebhookDeliveryAudit(sb, {
             eventType,
@@ -285,7 +281,7 @@ export const Route = createFileRoute("/api/console/webhook-test")({
               latencyMs,
               signature,
             },
-            { status: 502 }
+            { status: 502 },
           );
         }
       },

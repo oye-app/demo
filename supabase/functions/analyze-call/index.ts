@@ -78,35 +78,110 @@ interface SeniorCareContext {
   appointments?: string | null;
 }
 
-function parseTranscriptTurns(rawTranscript: string, rawArray?: any[]): Turn[] {
-  if (Array.isArray(rawArray) && rawArray.length > 0) {
-    return rawArray
-      .map((t: any) => {
-        if (typeof t === "string") {
-          const m = t.match(/^(?:(?:\[(\d+(?:\.\d+)?)s?\]\s*)?(AGENT|AGENTE|OYE|ASISTENTE|IA|AI|BOT|USER|USUARIO|PERSONA MAYOR|PERSONA|MAYOR|PACIENTE|CARMEN|ANTONIO|PILAR|MANUEL)\s*(?:\[(\d+(?:\.\d+)?)s?\])?\s*:\s*)(.+)$/i);
-          if (m) {
-            const sp = m[2].toUpperCase();
-            const role: "agent" | "user" = ["AGENT", "AGENTE", "OYE", "ASISTENTE", "IA", "AI", "BOT"].includes(sp) ? "agent" : "user";
-            const timeSec = m[1] ? Math.round(Number(m[1])) : m[3] ? Math.round(Number(m[3])) : undefined;
-            return { role, timeSec, text: m[4].trim() };
-          }
-          return { role: "user" as const, text: t.trim() };
-        }
-        const r = String(t.role || t.who || t.speaker || "").toLowerCase();
-        const role: "agent" | "user" =
-          r.includes("user") || r.includes("mayor") || r.includes("usuario") || r.includes("persona") || r.includes("carmen") || r.includes("antonio") || r.includes("customer") || r.includes("human")
-            ? "user"
-            : "agent";
-        const text = String(t.message ?? t.text ?? t.content ?? t.transcript ?? "").trim();
-        const timeSec = typeof t.time_in_call_secs === "number" ? t.time_in_call_secs : undefined;
-        return { role, timeSec, text };
-      })
-      .filter((t) => t.text.length > 0 && t.text !== "null" && t.text !== "undefined");
+const MAX_BODY_BYTES = 131_072;
+const MAX_TRANSCRIPT_CHARS = 32_000;
+const MAX_TURNS = 120;
+const AGENT_SPEAKERS = new Set(["AGENT", "AGENTE", "OYE", "ASISTENTE", "IA", "AI", "BOT"]);
+const KNOWN_SPEAKERS = new Set([
+  "AGENT",
+  "AGENTE",
+  "OYE",
+  "ASISTENTE",
+  "IA",
+  "AI",
+  "BOT",
+  "USER",
+  "USUARIO",
+  "PERSONA MAYOR",
+  "PERSONA",
+  "MAYOR",
+  "PACIENTE",
+  "CARMEN",
+  "ANTONIO",
+  "PILAR",
+  "MANUEL",
+]);
+
+function parseSpeakerLine(rawLine: string): Turn | null {
+  let rest = rawLine.trim();
+  if (!rest) return null;
+
+  let timeSec: number | undefined;
+  const leadingTime = rest.match(/^\[(\d+(?:\.\d+)?)s?\]\s*/);
+  if (leadingTime) {
+    timeSec = Math.round(Number(leadingTime[1]));
+    rest = rest.slice(leadingTime[0].length).trimStart();
   }
 
-  // Also check if rawTranscript is a JSON array string or contains concatenated [time] SPEAKER: or SPEAKER [time]: turns on the same line
+  const colonIdx = rest.indexOf(":");
+  if (colonIdx <= 0 || colonIdx > 40) return null;
+
+  let header = rest.slice(0, colonIdx).trim();
+  const trailingTime = header.match(/\s+\[(\d+(?:\.\d+)?)s?\]$/);
+  if (trailingTime) {
+    if (timeSec === undefined) timeSec = Math.round(Number(trailingTime[1]));
+    header = header.slice(0, header.length - trailingTime[0].length).trim();
+  }
+
+  const speakerUpper = header.toUpperCase();
+  if (!KNOWN_SPEAKERS.has(speakerUpper)) return null;
+
+  const text = rest.slice(colonIdx + 1).trim();
+  if (!text || text === "null" || text === "undefined") return null;
+
+  const role: "agent" | "user" = AGENT_SPEAKERS.has(speakerUpper) ? "agent" : "user";
+  return { role, timeSec, text };
+}
+
+function splitInlineSpeakerTurns(rawTranscript: string): string {
+  return rawTranscript
+    .slice(0, MAX_TRANSCRIPT_CHARS)
+    .replace(/[ \t]+/g, " ")
+    .replace(
+      / (?=(?:\[\d{1,5}(?:\.\d{1,3})?s?\] )?(?:AGENT|AGENTE|OYE|ASISTENTE|IA|AI|BOT|USER|USUARIO|PERSONA MAYOR|PERSONA|MAYOR|PACIENTE|CARMEN|ANTONIO|PILAR|MANUEL)(?: \[\d{1,5}(?:\.\d{1,3})?s?\])?:)/gi,
+      "\n"
+    );
+}
+
+function parseTranscriptTurns(rawTranscript: string, rawArray?: any[]): Turn[] {
+  if (Array.isArray(rawArray) && rawArray.length > 0) {
+    const out: Turn[] = [];
+    for (const t of rawArray.slice(0, MAX_TURNS)) {
+      if (typeof t === "string") {
+        const parsedLine = parseSpeakerLine(t);
+        if (parsedLine) {
+          out.push(parsedLine);
+        } else {
+          const cleanText = t.trim();
+          if (cleanText && cleanText !== "null" && cleanText !== "undefined") {
+            out.push({ role: "user", text: cleanText });
+          }
+        }
+        continue;
+      }
+      if (!t || typeof t !== "object") continue;
+      const r = String(t.role || t.who || t.speaker || "").toLowerCase();
+      const role: "agent" | "user" =
+        r.includes("user") ||
+        r.includes("mayor") ||
+        r.includes("usuario") ||
+        r.includes("persona") ||
+        r.includes("carmen") ||
+        r.includes("antonio") ||
+        r.includes("customer") ||
+        r.includes("human")
+          ? "user"
+          : "agent";
+      const text = String(t.message ?? t.text ?? t.content ?? t.transcript ?? "").trim();
+      if (!text || text === "null" || text === "undefined") continue;
+      const timeSec = typeof t.time_in_call_secs === "number" ? t.time_in_call_secs : undefined;
+      out.push({ role, timeSec, text });
+    }
+    return out;
+  }
+
   const trimmedRaw = rawTranscript.trim();
-  if (trimmedRaw.startsWith("[") && trimmedRaw.endsWith("]")) {
+  if (trimmedRaw.startsWith("[") && trimmedRaw.endsWith("]") && trimmedRaw.length <= MAX_TRANSCRIPT_CHARS) {
     try {
       const parsedArr = JSON.parse(trimmedRaw);
       if (Array.isArray(parsedArr) && parsedArr.length > 0) {
@@ -117,38 +192,18 @@ function parseTranscriptTurns(rawTranscript: string, rawArray?: any[]): Turn[] {
     }
   }
 
-  // Split any inline turns that were concatenated without newlines (e.g., "AGENT [0s]: ... USER [6s]: ..." or "[0s] OYE: ... [6s] PERSONA: ...")
-  const normalizedTranscript = rawTranscript
-    .replace(/\s+(?=(?:\[\d+(?:\.\d+)?s?\]\s*)?(?:AGENT|AGENTE|OYE|ASISTENTE|IA|AI|BOT|USER|USUARIO|PERSONA MAYOR|PERSONA|MAYOR|PACIENTE|CARMEN|ANTONIO)\s*(?:\[\d+(?:\.\d+)?s?\])?\s*:)/gi, "\n");
-
+  const normalizedTranscript = splitInlineSpeakerTurns(rawTranscript);
   const lines = normalizedTranscript
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
 
   const turns: Turn[] = [];
-  const lineRegex =
-    /^(?:\[(\d+(?:\.\d+)?)s?\]\s*)?(AGENT|AGENTE|OYE|ASISTENTE|IA|AI|BOT|USER|USUARIO|PERSONA MAYOR|PERSONA|MAYOR|PACIENTE|CARMEN|ANTONIO|PILAR|MANUEL)\s*(?:\[(\d+(?:\.\d+)?)s?\])?\s*:\s*(.+)$/i;
-
   for (const line of lines) {
-    const m = line.match(lineRegex);
-    if (m) {
-      const speakerRaw = m[2].toUpperCase();
-      const role: "agent" | "user" =
-        speakerRaw === "AGENT" ||
-        speakerRaw === "AGENTE" ||
-        speakerRaw === "OYE" ||
-        speakerRaw === "ASISTENTE" ||
-        speakerRaw === "IA" ||
-        speakerRaw === "AI" ||
-        speakerRaw === "BOT"
-          ? "agent"
-          : "user";
-      const timeSec = m[1] ? Math.round(Number(m[1])) : m[3] ? Math.round(Number(m[3])) : undefined;
-      const text = m[4].trim();
-      if (text && text !== "null" && text !== "undefined") {
-        turns.push({ role, timeSec, text });
-      }
+    const parsedLine = parseSpeakerLine(line);
+    if (parsedLine) {
+      turns.push(parsedLine);
+      if (turns.length >= MAX_TURNS) break;
     } else if (turns.length > 0 && !line.startsWith("-") && !/^(Datos de|Transcripci|Genera )/i.test(line)) {
       turns[turns.length - 1].text += " " + line;
     }
@@ -168,12 +223,19 @@ function detectCallValidity(params: {
   const { userTurns, userFullText } = params;
   const trimmed = userFullText.trim();
   const words = trimmed.split(/\s+/).filter(Boolean);
+  const isShortCall = userTurns.length <= 3 && words.length <= 45;
 
-  if (
-    /(buz[oó]n de voz|deje su mensaje|despu[eé]s de la se[ñn]al|contestador autom[aá]tico|no se encuentra disponible|el tel[eé]fono al que llama|persona a la que llama|pulse la almohadilla|grabe su mensaje)/i.test(
+  const unambiguousVoicemail =
+    /(buz[oó]n de voz|buz[oó]n est[aá] lleno|deje su mensaje|deja tu mensaje|grabe su mensaje|graba tu mensaje|despu[eé]s de la se[ñn]al|despu[eé]s del tono|tras el tono|contestador autom[aá]tico|intentas comunicarte|el tel[eé]fono al que llama|persona a la que llama|llamada est[aá] siendo desviada|pulse la almohadilla|puedes colgar cuando hayas terminado)/i.test(
       trimmed
-    )
-  ) {
+    );
+  const genericUnavailable =
+    isShortCall &&
+    /(no se encuentra disponible|no est[aá] disponible|no puede contestar|apagado o fuera de cobertura)/i.test(
+      trimmed
+    );
+
+  if (unambiguousVoicemail || genericUnavailable) {
     return {
       valid: false,
       reason: "Contestador automático o buzón de voz detectado: se requiere rellamada real.",
@@ -183,7 +245,7 @@ function detectCallValidity(params: {
 
   if (
     userTurns.length <= 2 &&
-    /(no est[aá] en casa ahora|no puede ponerse ahora|se equivoca de n[uú]mero|n[uú]mero equivocado|sali[oó] y no est[aá])/i.test(
+    /(no est[aá] en casa ahora|no est[aá] ahora en casa|no puede ponerse ahora|se equivoca de n[uú]mero|n[uú]mero equivocado|sali[oó] y no est[aá])/i.test(
       trimmed
     )
   ) {
@@ -1115,16 +1177,29 @@ Deno.serve(async (req: Request) => {
 
   try {
     const rawBodyText = await req.text().catch(() => "");
+    if (rawBodyText.length > MAX_BODY_BYTES) {
+      return new Response(JSON.stringify({ error: "Payload too large" }), {
+        status: 413,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     let body: Record<string, any> = {};
     if (rawBodyText) {
       try {
-        body = JSON.parse(rawBodyText);
+        const parsedJson = JSON.parse(rawBodyText);
+        if (!parsedJson || typeof parsedJson !== "object" || Array.isArray(parsedJson)) {
+          return new Response(JSON.stringify({ error: "JSON object body required" }), {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        body = parsedJson;
       } catch {
-        // Fallback: if Make sent unescaped newlines or raw text inside JSON, extract fields directly via regex
-        const convM = rawBodyText.match(/"conversation_id"\s*:\s*"([^"]+)"/) || rawBodyText.match(/ID de conversaci[oó]n:\s*([^\n"\\]+)/i);
-        const personM = rawBodyText.match(/"person_id"\s*:\s*"([^"]+)"/) || rawBodyText.match(/ID de persona:\s*([^\n"\\]+)/i);
-        const nameM = rawBodyText.match(/"name"\s*:\s*"([^"]+)"/) || rawBodyText.match(/Nombre:\s*([^\n"\\(]+)/i);
-        const durM = rawBodyText.match(/"duration_sec"\s*:\s*(\d+)/) || rawBodyText.match(/Duraci[oó]n[^:]*:\s*(\d+)/i);
+        // Fallback: if Make sent unescaped newlines or raw text inside JSON, extract fields directly via linear regex
+        const convM = rawBodyText.match(/"conversation_id"\s*:\s*"([^"\n]{1,120})"/) || rawBodyText.match(/ID de conversaci[oó]n:\s*([^\n"\\]{1,120})/i);
+        const personM = rawBodyText.match(/"person_id"\s*:\s*"([^"\n]{1,64})"/) || rawBodyText.match(/ID de persona:\s*([^\n"\\]{1,64})/i);
+        const nameM = rawBodyText.match(/"name"\s*:\s*"([^"\n]{1,100})"/) || rawBodyText.match(/Nombre:\s*([^\n"\\(]{1,100})/i);
+        const durM = rawBodyText.match(/"duration_sec"\s*:\s*(\d{1,6})/) || rawBodyText.match(/Duraci[oó]n[^\n:]{0,40}:\s*(\d{1,6})/i);
         body = {
           conversation_id: convM?.[1]?.trim() || "",
           person_id: personM?.[1]?.trim() || "",
@@ -1182,7 +1257,7 @@ Deno.serve(async (req: Request) => {
       const convMatch = sourceText.match(/-\s*ID de conversaci[oó]n:\s*([^\n]+)/i);
       if (convMatch?.[1]?.trim()) conversationId = convMatch[1].trim();
 
-      const durMatch = sourceText.match(/-\s*Duraci[oó]n[^:]*:\s*(\d+)/i);
+      const durMatch = sourceText.match(/-\s*Duraci[oó]n[^\n:]{0,40}:\s*(\d{1,6})/i);
       if (durMatch?.[1]) durationSec = Number(durMatch[1]);
 
       // Extract ONLY the section after "Transcripción completa de la conversación:" if present
@@ -1300,10 +1375,11 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (!durationSec || durationSec <= 0) {
+    if (!durationSec || !Number.isFinite(durationSec) || durationSec <= 0) {
       const maxTurnSec = turns.reduce((acc, t) => (t.timeSec && t.timeSec > acc ? t.timeSec : acc), 0);
       durationSec = maxTurnSec > 0 ? maxTurnSec + 8 : Math.max(20, turns.length * 8);
     }
+    durationSec = Math.min(7200, Math.max(1, Math.round(durationSec)));
 
     // PII-redacted operational telemetry log (no senior name, phone, or transcript text)
     console.log(
@@ -1313,12 +1389,13 @@ Deno.serve(async (req: Request) => {
     const sb = supabaseUrl && serviceRoleKey ? createClient(supabaseUrl, serviceRoleKey) : null;
     const allowDbAccess = !isSandbox && isAuthorizedNonSandbox && UUID_RE.test(resolvedPersonId);
 
-    // Fetch last 3 completed calls + senior_care sheet in parallel (never executed in sandbox mode)
+    // Fetch last 3 completed calls + senior_care sheet + demo flag in parallel (never executed in sandbox mode)
     let priorCalls: PriorCallSummary[] = [];
     let seniorCare: SeniorCareContext | null = null;
+    let isDemoSenior = false;
     if (sb && allowDbAccess) {
       try {
-        const [{ data: histRows }, { data: careRow }] = await Promise.all([
+        const [{ data: histRows }, { data: careRow }, { data: seniorRow }] = await Promise.all([
           sb
             .from("call_logs")
             .select("conversation_id, created_at, nivel_alerta, global_pct, motivo, report")
@@ -1333,8 +1410,14 @@ Deno.serve(async (req: Request) => {
             .order("updated_at", { ascending: false })
             .limit(1)
             .maybeSingle(),
+          sb
+            .from("seniors")
+            .select("is_demo")
+            .eq("id", resolvedPersonId)
+            .maybeSingle(),
         ]);
 
+        isDemoSenior = Boolean(seniorRow?.is_demo);
         if (careRow) {
           seniorCare = careRow;
         }
@@ -1395,7 +1478,8 @@ Deno.serve(async (req: Request) => {
           )
         : "No hay llamadas previas completadas registradas.";
 
-    const openAiKey = Deno.env.get("OPENAI_API_KEY");
+    // Never invoke paid OpenAI gpt-4o for unauthenticated sandbox calls
+    const openAiKey = isAuthorizedNonSandbox ? Deno.env.get("OPENAI_API_KEY") : undefined;
     let rawAiReport: Record<string, any> | null = null;
 
     if (openAiKey && turns.length > 0) {
@@ -1485,7 +1569,7 @@ Deno.serve(async (req: Request) => {
           } else {
             const isInvalidCall = reportObj.call_validity && reportObj.call_validity !== "verified_human";
             const effectiveStatus = isInvalidCall ? "no_contesta" : "completada";
-            await sb.from("call_logs").upsert(
+            const { error: upsertErr } = await sb.from("call_logs").upsert(
               {
                 conversation_id: targetConvId,
                 person_id: resolvedPersonId,
@@ -1501,12 +1585,16 @@ Deno.serve(async (req: Request) => {
                 acepta_llamadas_diarias: true,
                 transcript_turns: turns,
                 analyzer_model: reportObj.auditoria_veracidad?.analyzer_model || (openAiKey ? "gpt-4o+verified" : "deterministic_v4"),
-                is_simulated: Boolean(body.is_simulated),
+                is_simulated: Boolean(body.is_simulated) || isDemoSenior,
                 report: reportObj,
               },
               { onConflict: "conversation_id" }
             );
-            console.log(`[analyze-call] Saved report directly to call_logs for convId=${targetConvId} status=${effectiveStatus}`);
+            if (upsertErr) {
+              console.error("[analyze-call] Direct DB upsert failed:", upsertErr.message);
+            } else {
+              console.log(`[analyze-call] Saved report directly to call_logs for convId=${targetConvId} status=${effectiveStatus}`);
+            }
           }
         }
       } catch (dbErr) {
