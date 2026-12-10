@@ -3,10 +3,19 @@ import type { ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-router", async () => {
-  const actual = await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
+  const actual =
+    await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
   return {
     ...actual,
-    Link: ({ to, children, ...props }: { to?: string; children?: ReactNode; [key: string]: unknown }) => (
+    Link: ({
+      to,
+      children,
+      ...props
+    }: {
+      to?: string;
+      children?: ReactNode;
+      [key: string]: unknown;
+    }) => (
       <a href={typeof to === "string" ? to : "/"} {...props}>
         {children}
       </a>
@@ -46,7 +55,9 @@ describe("Enterprise cohort ROI & benchmark helpers", () => {
     expect(large.tierLabel).toContain("Opt C");
     expect(large.costPerSeniorEur).toBe(4.55);
     expect(large.savingsPct).toBeGreaterThan(small.savingsPct);
-    expect(large.dailyAutoResolvedGreen + large.dailyHumanPriorityCases).toBe(large.dailyCallsTotal);
+    expect(large.dailyAutoResolvedGreen + large.dailyHumanPriorityCases).toBe(
+      large.dailyCallsTotal,
+    );
 
     const clamped = simulateEnterpriseCohort({
       seniors: -20,
@@ -57,7 +68,9 @@ describe("Enterprise cohort ROI & benchmark helpers", () => {
     expect(clamped.seniors).toBe(50);
     expect(clamped.eeaSharePct).toBe(100);
     expect(clamped.greenFilterRatePct).toBe(65);
-    expect(clamped.baseline.monthlyEurPerSenior).toBe(BASELINE_BENCHMARKS.sensi_audio.monthlyEurPerSenior);
+    expect(clamped.baseline.monthlyEurPerSenior).toBe(
+      BASELINE_BENCHMARKS.sensi_audio.monthlyEurPerSenior,
+    );
   });
 
   it("generates structural FHIR R4 sample with LOINC codes and copyable Markdown proposal", () => {
@@ -106,15 +119,35 @@ describe("Enterprise UI components", () => {
   });
 
   it("renders EnterprisePortal with security center, competitive table, and publicSafe sandbox", () => {
-    render(<EnterprisePortal />);
-    expect(screen.getByText(/Por qué OYE supera a teleasistencia clásica/i)).toBeTruthy();
-    expect(screen.getByText(/Bundle HL7 FHIR R4 \(Ejemplo Estructural\)/i)).toBeTruthy();
-    expect(screen.getByText(/Hoja de ruta estándar para piloto corporativo o municipal de 30 días/i)).toBeTruthy();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      render(<EnterprisePortal />);
+      expect(screen.getByText(/Por qué OYE supera a teleasistencia clásica/i)).toBeTruthy();
+      expect(screen.getByText(/Bundle HL7 FHIR R4 \(Ejemplo Estructural\)/i)).toBeTruthy();
+      expect(
+        screen.getByText(/Hoja de ruta estándar para piloto corporativo o municipal de 30 días/i),
+      ).toBeTruthy();
 
-    // Verify publicSafe sandbox shields Caller ID lookup without login
-    fireEvent.click(screen.getByRole("button", { name: /Entrante 24\/7 \(Caller ID\)/i }));
-    expect(screen.getByText(/Protegido por RGPD \/ Consola/i)).toBeTruthy();
-    expect(screen.queryByLabelText(/Teléfono entrante \(Caller ID\)/i)).toBeNull();
+      // Verify publicSafe sandbox shields Caller ID lookup without login and supports safe sandbox preview
+      fireEvent.click(screen.getByRole("button", { name: /Entrante 24\/7 \(Caller ID\)/i }));
+      expect(screen.getByText(/Protegido por RGPD \/ Consola/i)).toBeTruthy();
+      expect(screen.queryByLabelText(/Teléfono entrante \(Caller ID\)/i)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: /Simular respuesta Sandbox/i }));
+      expect(screen.getByText(/Identificado: Carmen \(Demo Sandbox\)/i)).toBeTruthy();
+      expect(screen.getByText(/64 ms/i)).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: /Urgencia Intra-Llamada/i }));
+      fireEvent.click(screen.getByRole("button", { name: /Simular respuesta Sandbox/i }));
+      expect(screen.getByText(/Simulación segura \(dry_run\)/i)).toBeTruthy();
+      expect(screen.getByText(/185 ms/i)).toBeTruthy();
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Returning to Post-Llamada must not leak sandbox latency into analyzeLatencyMs
+      fireEvent.click(screen.getByRole("button", { name: /Post-Llamada \(GPT-4o\)/i }));
+      expect(screen.queryByText(/Latencia pipeline:/i)).toBeNull();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it("keeps authenticated sandbox phone input available when publicSafe is false", () => {

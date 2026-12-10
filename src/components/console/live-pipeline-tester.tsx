@@ -116,22 +116,33 @@ export function LivePipelineTester({
   const [midCallCategory, setMidCallCategory] = useState("caida");
   const [midCallQuote, setMidCallQuote] = useState("Me he caído al levantarme de la silla");
   const [running, setRunning] = useState(false);
-  const [latencyMs, setLatencyMs] = useState<number | null>(null);
+  const [analyzeLatencyMs, setAnalyzeLatencyMs] = useState<number | null>(null);
+  const [liveLatencyMs, setLiveLatencyMs] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [result, setResult] = useState<SandboxResult | null>(null);
   const [inboundResult, setInboundResult] = useState<InboundResult | null>(null);
   const [midCallResult, setMidCallResult] = useState<MidCallResult | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const auditAbortRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
 
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      auditAbortRef.current?.abort();
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     };
   }, []);
+
+  function switchMode(nextMode: TesterMode) {
+    auditAbortRef.current?.abort();
+    auditAbortRef.current = null;
+    setRunning(false);
+    setMode(nextMode);
+    setErrorMsg(null);
+  }
 
   const supabaseUrl =
     (import.meta.env["VITE_SUPABASE_URL"] as string | undefined) ||
@@ -149,22 +160,27 @@ export function LivePipelineTester({
     const headers: Record<string, string> = { "Content-Type": "application/json" };
     if (supabaseAnon) headers["apikey"] = supabaseAnon;
     const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
-    const token = data.session?.access_token ?? (!publicSafe ? supabaseAnon : supabaseAnon);
+    const token = data.session?.access_token ?? supabaseAnon;
     if (token) headers["Authorization"] = `Bearer ${token}`;
     return headers;
   }
 
   async function runLiveAudit() {
     if (running) return;
+    auditAbortRef.current?.abort();
+    const controller = new AbortController();
+    auditAbortRef.current = controller;
     setRunning(true);
     setErrorMsg(null);
     const t0 = Date.now();
     try {
       const headers = await buildHeaders();
+      if (controller.signal.aborted || !isMountedRef.current) return;
       if (mode === "analyze") {
         if (!transcriptText.trim()) return;
         const res = await fetch(activeEndpointUrl, {
           method: "POST",
+          signal: controller.signal,
           headers,
           body: JSON.stringify({
             person_id: "test-only-console-audit",
@@ -174,21 +190,27 @@ export function LivePipelineTester({
             transcript: transcriptText.trim(),
           }),
         });
-        setLatencyMs(Date.now() - t0);
+        if (!isMountedRef.current || controller.signal.aborted) return;
+        setAnalyzeLatencyMs(Date.now() - t0);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setResult((await res.json()) as SandboxResult);
+        const json = (await res.json()) as SandboxResult;
+        if (isMountedRef.current && !controller.signal.aborted) setResult(json);
       } else if (mode === "inbound") {
         const res = await fetch(activeEndpointUrl, {
           method: "POST",
+          signal: controller.signal,
           headers,
           body: JSON.stringify({ caller_id: inboundPhone.trim() }),
         });
-        setLatencyMs(Date.now() - t0);
+        if (!isMountedRef.current || controller.signal.aborted) return;
+        setLiveLatencyMs(Date.now() - t0);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setInboundResult((await res.json()) as InboundResult);
+        const json = (await res.json()) as InboundResult;
+        if (isMountedRef.current && !controller.signal.aborted) setInboundResult(json);
       } else {
         const res = await fetch(activeEndpointUrl, {
           method: "POST",
+          signal: controller.signal,
           headers,
           body: JSON.stringify({
             person_id: "d0000000-0000-4000-8000-000000000001",
@@ -197,14 +219,19 @@ export function LivePipelineTester({
             dry_run: true,
           }),
         });
-        setLatencyMs(Date.now() - t0);
+        if (!isMountedRef.current || controller.signal.aborted) return;
+        setLiveLatencyMs(Date.now() - t0);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        setMidCallResult((await res.json()) as MidCallResult);
+        const json = (await res.json()) as MidCallResult;
+        if (isMountedRef.current && !controller.signal.aborted) setMidCallResult(json);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Error ejecutando sandbox en vivo");
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      if (isMountedRef.current && !controller.signal.aborted) {
+        setErrorMsg(err instanceof Error ? err.message : "Error ejecutando sandbox en vivo");
+      }
     } finally {
-      setRunning(false);
+      if (isMountedRef.current) setRunning(false);
     }
   }
 
@@ -234,10 +261,7 @@ export function LivePipelineTester({
           <button
             type="button"
             aria-pressed={mode === "analyze"}
-            onClick={() => {
-              setMode("analyze");
-              setErrorMsg(null);
-            }}
+            onClick={() => switchMode("analyze")}
             className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               mode === "analyze" ? "bg-indigo-700 text-white" : "text-slate-700 hover:bg-slate-50"
             }`}
@@ -248,10 +272,7 @@ export function LivePipelineTester({
           <button
             type="button"
             aria-pressed={mode === "inbound"}
-            onClick={() => {
-              setMode("inbound");
-              setErrorMsg(null);
-            }}
+            onClick={() => switchMode("inbound")}
             className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               mode === "inbound" ? "bg-indigo-700 text-white" : "text-slate-700 hover:bg-slate-50"
             }`}
@@ -262,10 +283,7 @@ export function LivePipelineTester({
           <button
             type="button"
             aria-pressed={mode === "midcall"}
-            onClick={() => {
-              setMode("midcall");
-              setErrorMsg(null);
-            }}
+            onClick={() => switchMode("midcall")}
             className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
               mode === "midcall" ? "bg-rose-700 text-white" : "text-slate-700 hover:bg-slate-50"
             }`}
@@ -353,12 +371,44 @@ export function LivePipelineTester({
               : `POST /functions/v1/mid-call-alert\n{ "person_id": "<uuid>", "category": "caida", "dry_run": true }\n→ { "ok": true, "latency_ms": 210, "agent_containment_script": "Mantén la calma..." }`}
           </pre>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <span className="text-[11px] font-semibold text-slate-500">
-              El análisis GPT-4o Post-Llamada (pestaña 1) funciona 100% en vivo aquí sin tocar BD.
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMsg(null);
+                if (mode === "inbound") {
+                  setInboundResult({
+                    matched_senior: true,
+                    latency_ms: 64,
+                    dynamic_variables: {
+                      name: "Carmen (Demo Sandbox)",
+                      clinical_focus_mode: "acompanamiento_soledad",
+                      neighborhood_plan:
+                        "Paseo acompañado · Centro de Mayores Chamberí (Hoy 11:30)",
+                      pending_followups: "Confirmar toma de medicación habitual de la mañana",
+                      key_contact: "Rosa (vecina · simulación sandbox)",
+                    },
+                  });
+                } else {
+                  setMidCallResult({
+                    ok: true,
+                    mode: "dry_run",
+                    latency_ms: 185,
+                    category: "caida",
+                    key_contact_name: "Rosa (vecina · simulación sandbox)",
+                    key_contact_phone: "+34 6XX XXX XXX",
+                    agent_containment_script:
+                      "Mantén la calma, Carmen, estoy aquí contigo en la línea. Ya hemos activado el aviso urgente para tu persona de contacto y coordinación. Dime si puedes moverte o si necesitas que llamemos ahora al 112.",
+                  });
+                }
+              }}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-900 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+            >
+              <Play className="w-3 h-3" aria-hidden="true" />
+              Simular respuesta Sandbox
+            </button>
             <a
               href="/consola"
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-indigo-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-800"
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-indigo-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Probar en Consola ONG →
             </a>
@@ -423,23 +473,31 @@ export function LivePipelineTester({
                   : "Simular alerta <2s (dry_run)"}
           </button>
 
-          {latencyMs !== null && !running && (
+          {(mode === "analyze" ? analyzeLatencyMs : liveLatencyMs) !== null && !running && (
             <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
-              Latencia pipeline: {(latencyMs / 1000).toFixed(2)}s
+              Latencia pipeline:{" "}
+              {(((mode === "analyze" ? analyzeLatencyMs : liveLatencyMs) ?? 0) / 1000).toFixed(2)}s
             </span>
           )}
         </div>
       )}
 
       {errorMsg && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 flex items-center gap-2">
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 flex items-center gap-2"
+        >
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {mode === "analyze" && result && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
@@ -468,25 +526,25 @@ export function LivePipelineTester({
           )}
 
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
-            <div className="rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
+            <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
               <p className="text-[11px] font-bold uppercase text-slate-600">UCLA-3</p>
               <p className="font-bold text-slate-800 tabular-nums">
                 {result.evaluacion_escalas?.soledad_ucla?.puntuacion_estimada ?? "—"}/9
               </p>
             </div>
-            <div className="rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
+            <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
               <p className="text-[11px] font-bold uppercase text-slate-600">Yesavage GDS-5</p>
               <p className="font-bold text-slate-800 tabular-nums">
                 {result.evaluacion_escalas?.animo_yesavage_gds5?.puntuacion_estimada ?? "—"}/5
               </p>
             </div>
-            <div className="rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
+            <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
               <p className="text-[11px] font-bold uppercase text-slate-600">Medicación</p>
               <p className="font-bold text-slate-800 truncate">
                 {result.evaluacion_escalas?.autocuidado_y_salud?.adherencia_medicacion ?? "—"}
               </p>
             </div>
-            <div className="rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
+            <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
               <p className="text-[11px] font-bold uppercase text-slate-600">Riqueza léxica</p>
               <p className="font-bold text-slate-800 tabular-nums">
                 {result.evaluacion_escalas?.indicadores_vocales_cognitivos?.biomarcadores
@@ -494,7 +552,7 @@ export function LivePipelineTester({
                 %
               </p>
             </div>
-            <div className="rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
+            <div className="min-w-0 rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
               <p className="text-[11px] font-bold uppercase text-slate-600">Repetición / PPM</p>
               <p className="font-bold text-slate-800 tabular-nums">
                 {result.evaluacion_escalas?.indicadores_vocales_cognitivos?.biomarcadores
@@ -554,7 +612,11 @@ export function LivePipelineTester({
       )}
 
       {mode === "inbound" && inboundResult?.dynamic_variables && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2 text-xs"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
@@ -570,6 +632,11 @@ export function LivePipelineTester({
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
               enfoque: {String(inboundResult.dynamic_variables["clinical_focus_mode"] || "")}
             </span>
+            {typeof inboundResult.latency_ms === "number" && (
+              <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                {inboundResult.latency_ms} ms
+              </span>
+            )}
           </div>
           {inboundResult.dynamic_variables["neighborhood_plan"] && (
             <p className="text-[11px] text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1.5">
@@ -591,7 +658,11 @@ export function LivePipelineTester({
       )}
 
       {mode === "midcall" && midCallResult && (
-        <div className="rounded-xl border border-rose-200 bg-white p-3.5 space-y-2 text-xs">
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-rose-200 bg-white p-3.5 space-y-2 text-xs"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800">
               {midCallResult.mode === "dry_run" ? "Simulación segura (dry_run)" : "Despacho activo"}
@@ -600,6 +671,11 @@ export function LivePipelineTester({
               Llave: {midCallResult.key_contact_name || "No registrado"}{" "}
               {midCallResult.key_contact_phone ? `(${midCallResult.key_contact_phone})` : ""}
             </span>
+            {typeof midCallResult.latency_ms === "number" && (
+              <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                {midCallResult.latency_ms} ms
+              </span>
+            )}
           </div>
           <p className="text-[11px] text-slate-700 italic bg-rose-50/50 border border-rose-100 rounded-lg px-3 py-2">
             «{midCallResult.agent_containment_script}»

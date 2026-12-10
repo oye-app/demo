@@ -67,7 +67,7 @@ const SECURITY_CONTROLS = [
   "Aislamiento Multi-Tenant con PostgreSQL Row Level Security (is_console_operator)",
   "Bloqueo anti-SSRF en webhooks salientes (rechazo IPv4/IPv6 privadas, loopback y CGNAT)",
   "Separación estricta entre simulaciones de Sandbox (test-only / dry_run) y expedientes reales",
-  "5 biomarcadores acústico-temporales longitudinales por voz telefónica sin hardware en casa",
+  "5 biomarcadores conversacionales y temporales longitudinales por voz telefónica sin hardware en casa",
 ];
 
 const TRUST_CENTER_SAFEGUARDS = [

@@ -113,9 +113,13 @@ test.describe("OYE Real Chrome E2E · Layout, A11y & Role Journeys", () => {
 
     await page.getByRole("button", { name: /Entrante 24\/7/i }).click();
     await expect(page.getByText(/Contrato Entrante 24\/7/i)).toBeVisible();
+    await page.getByRole("button", { name: /Simular respuesta Sandbox/i }).click();
+    await expect(page.getByText(/Identificado: Carmen \(Demo Sandbox\)/i)).toBeVisible();
 
     await page.getByRole("button", { name: /Urgencia Intra-Llamada/i }).click();
     await expect(page.getByText(/Contrato Urgencia Intra-Llamada/i)).toBeVisible();
+    await page.getByRole("button", { name: /Simular respuesta Sandbox/i }).click();
+    await expect(page.getByText(/Simulación segura \(dry_run\)/i)).toBeVisible();
 
     await assertNoHorizontalOverflow(page, "/empresas after interactions");
     expect(health.pageErrors).toEqual([]);
