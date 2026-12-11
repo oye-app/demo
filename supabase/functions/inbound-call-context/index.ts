@@ -12,7 +12,11 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function sanitizeVar(val: unknown, maxLen = 400): string {
   return String(val ?? "")
-    .replace(/[\r\n\u0000]+/g, " ")
+    .replace(/\p{Cc}+/gu, " ")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .replace(/[<>]/g, "")
+    .replace(/\{\{|\}\}/g, "")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLen);
 }
@@ -181,22 +185,28 @@ Deno.serve(async (req: Request) => {
       }
       const { data } = await sb
         .from("seniors")
-        .select("id, name, age, phone, neighborhood, is_demo, org_id")
+        .select("id, name, age, phone, neighborhood, is_demo, org_id, consent_at")
         .eq("id", explicitPersonId)
         .eq("active", true)
+        .is("consent_revoked_at", null)
         .maybeSingle();
-      if (data) senior = data;
+      if (data && (data.is_demo || data.consent_at)) senior = data;
     } else if (rawCaller) {
       const digits = rawCaller.replace(/\D/g, "");
       const suffix9 = digits.slice(-9);
       if (suffix9.length >= 7) {
         let q = sb
           .from("seniors")
-          .select("id, name, age, phone, neighborhood, is_demo, org_id, updated_at")
+          .select("id, name, age, phone, neighborhood, is_demo, org_id, consent_at, updated_at")
           .eq("active", true)
+          .is("consent_revoked_at", null)
+          .or("is_demo.eq.true,consent_at.not.is.null")
           .ilike("phone", `%${suffix9}%`);
         if (userScopedDemoOnly !== null) {
           q = q.eq("is_demo", userScopedDemoOnly);
+          if (!userScopedDemoOnly && userScopedOrgId) {
+            q = q.eq("org_id", userScopedOrgId);
+          }
         } else {
           q = q.order("is_demo", { ascending: true });
         }
@@ -259,20 +269,22 @@ Deno.serve(async (req: Request) => {
         .eq("status", "completada")
         .order("created_at", { ascending: false })
         .limit(5),
-      (!senior.is_demo && senior.org_id
+      (senior.is_demo
         ? sb
             .from("community_resources")
             .select("name, category, neighborhood, schedule")
             .eq("active", true)
-            .eq("is_demo", false)
-            .eq("org_id", senior.org_id)
-            .limit(20)
-        : sb
-            .from("community_resources")
-            .select("name, category, neighborhood, schedule")
-            .eq("active", true)
             .eq("is_demo", true)
-            .limit(20)),
+            .limit(20)
+        : senior.org_id
+          ? sb
+              .from("community_resources")
+              .select("name, category, neighborhood, schedule")
+              .eq("active", true)
+              .eq("is_demo", false)
+              .eq("org_id", senior.org_id)
+              .limit(20)
+          : Promise.resolve({ data: [] })),
     ]);
 
     const calls = recentCalls ?? [];

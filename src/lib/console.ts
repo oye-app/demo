@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { ESCALATE_FAMILY_MIN, ESCALATE_ONG_MIN, RETRY_MIN, sameArea } from "@/lib/alerts";
 import type { CallLogRow } from "@/lib/call-logs";
+import { normalizePhoneToE164 } from "@/lib/phone";
 
 export type CareInterventionRow = {
   id: string;
@@ -154,7 +155,7 @@ export function classifyUrgencyTier(
     | "active_alert_mood"
     | "active_alert_created_at"
   >,
-  now = Date.now()
+  now = Date.now(),
 ): { tier: UrgencyTier; label: string; silentDropDelta: number | null } {
   const silentDropDelta =
     row.prev_global_pct !== null && row.latest_global_pct !== null
@@ -175,8 +176,8 @@ export function classifyUrgencyTier(
       row.latest_call_status === "urgencia_en_curso" || row.latest_nivel_alerta === "ROJO"
         ? "Alerta Roja"
         : row.active_alert_mood === "no_contesta"
-        ? "No contesta"
-        : "SLA > 30 min";
+          ? "No contesta"
+          : "SLA > 30 min";
     return { tier: "critical", label, silentDropDelta };
   }
 
@@ -192,12 +193,12 @@ export function classifyUrgencyTier(
       row.active_alert_status === "arrived"
         ? "Voluntario en casa"
         : row.active_alert_status === "accepted"
-        ? "Voluntario en camino"
-        : silentDropDelta !== null && silentDropDelta <= -15
-        ? `Caída ${silentDropDelta} pts`
-        : row.latest_nivel_alerta === "AMARILLO"
-        ? "Seguimiento Amarillo"
-        : "Aviso abierto";
+          ? "Voluntario en camino"
+          : silentDropDelta !== null && silentDropDelta <= -15
+            ? `Caída ${silentDropDelta} pts`
+            : row.latest_nivel_alerta === "AMARILLO"
+              ? "Seguimiento Amarillo"
+              : "Aviso abierto";
     return { tier: "preventive", label, silentDropDelta };
   }
 
@@ -215,7 +216,7 @@ export function classifyUrgencyTier(
 export function computeSlaStatus(
   createdAtIso: string | null,
   mood?: string | null,
-  now = Date.now()
+  now = Date.now(),
 ): {
   elapsedMin: number;
   label: string;
@@ -235,8 +236,8 @@ export function computeSlaStatus(
     elapsedMin < 60
       ? `${elapsedMin} min`
       : elapsedMin < 1440
-      ? `${Math.floor(elapsedMin / 60)} h ${elapsedMin % 60} min`
-      : `${Math.floor(elapsedMin / 1440)} d`;
+        ? `${Math.floor(elapsedMin / 60)} h ${elapsedMin % 60} min`
+        : `${Math.floor(elapsedMin / 1440)} d`;
 
   if (elapsedMin >= ESCALATE_FAMILY_MIN) {
     return {
@@ -276,7 +277,7 @@ export type RankedVolunteer = ConsoleVolunteerRow & {
 
 export function rankVolunteersForSenior(
   volunteers: ConsoleVolunteerRow[],
-  seniorNeighborhood: string
+  seniorNeighborhood: string,
 ): RankedVolunteer[] {
   return [...volunteers]
     .map((v) => {
@@ -293,10 +294,10 @@ export function rankVolunteersForSenior(
       const matchTag = !v.available
         ? "No disponible"
         : v.active_visits > 0
-        ? `Con ${v.active_visits} visita en curso`
-        : sameNeighborhood
-        ? "Mismo barrio · Libre"
-        : "Disponible";
+          ? `Con ${v.active_visits} visita en curso`
+          : sameNeighborhood
+            ? "Mismo barrio · Libre"
+            : "Disponible";
 
       return { ...v, sameNeighborhood, matchTag, score };
     })
@@ -314,7 +315,7 @@ export type DistrictCoverageRow = {
 
 export function computeDistrictCoverage(
   census: ConsoleCensusRow[],
-  volunteers: ConsoleVolunteerRow[]
+  volunteers: ConsoleVolunteerRow[],
 ): DistrictCoverageRow[] {
   const byDistrict = new Map<
     string,
@@ -340,7 +341,10 @@ export function computeDistrictCoverage(
     let matchCount = 0;
     for (const v of volunteers) {
       if (!v.available) continue;
-      if (v.neighborhood.trim() && (sameArea(v.neighborhood, entry.label) || v.neighborhood.trim().toLowerCase() === key)) {
+      if (
+        v.neighborhood.trim() &&
+        (sameArea(v.neighborhood, entry.label) || v.neighborhood.trim().toLowerCase() === key)
+      ) {
         matchCount += 1;
       }
     }
@@ -349,7 +353,9 @@ export function computeDistrictCoverage(
 
   return [...byDistrict.values()]
     .map((e) => {
-      const coverageGap = e.seniorsCount > 0 && (e.volunteersAvailable === 0 || e.seniorsCount / e.volunteersAvailable > 8);
+      const coverageGap =
+        e.seniorsCount > 0 &&
+        (e.volunteersAvailable === 0 || e.seniorsCount / e.volunteersAvailable > 8);
       const ratioLabel =
         e.volunteersAvailable === 0
           ? `${e.seniorsCount}:0 (descubierto)`
@@ -363,7 +369,9 @@ export function computeDistrictCoverage(
         coverageGap,
       };
     })
-    .sort((a, b) => Number(b.coverageGap) - Number(a.coverageGap) || b.seniorsCount - a.seniorsCount);
+    .sort(
+      (a, b) => Number(b.coverageGap) - Number(a.coverageGap) || b.seniorsCount - a.seniorsCount,
+    );
 }
 
 export type CsvSeniorDraft = {
@@ -461,12 +469,13 @@ export function parseSeniorCsv(raw: string): { rows: CsvSeniorDraft[]; warnings:
   const semiCount = (first.match(/;/g) ?? []).length;
   const commaCount = (first.match(/,/g) ?? []).length;
   const tabCount = (first.match(/\t/g) ?? []).length;
-  const delimiter = tabCount > semiCount && tabCount > commaCount ? "\t" : semiCount >= commaCount ? ";" : ",";
+  const delimiter =
+    tabCount > semiCount && tabCount > commaCount ? "\t" : semiCount >= commaCount ? ";" : ",";
 
   const firstCells = splitCsvLine(first, delimiter).map(normalizeHeaderKey);
   const hasHeader = firstCells.some((c) => HEADER_ALIASES[c] !== undefined);
   const columns: (keyof CsvSeniorDraft)[] = hasHeader
-    ? firstCells.map((c) => HEADER_ALIASES[c] ?? "notes" as never)
+    ? firstCells.map((c) => HEADER_ALIASES[c] ?? ("notes" as never))
     : [
         "name",
         "age",
@@ -515,6 +524,22 @@ export function parseSeniorCsv(raw: string): { rows: CsvSeniorDraft[]; warnings:
     if (!draft.name) {
       warnings.push(`Fila ${i + 1}: omitida porque falta el nombre.`);
       continue;
+    }
+
+    if (draft.phone) {
+      const e164 = normalizePhoneToE164(draft.phone);
+      if (e164) {
+        draft.phone = e164;
+      } else {
+        warnings.push(
+          `Fila ${i + 1} (${draft.name}): teléfono "${draft.phone}" no cumple E.164 (+34...).`,
+        );
+      }
+    }
+
+    if (draft.key_contact_phone) {
+      const keyE164 = normalizePhoneToE164(draft.key_contact_phone);
+      if (keyE164) draft.key_contact_phone = keyE164;
     }
 
     rows.push(draft);
@@ -581,7 +606,7 @@ export function buildConsoleCsvExport(rows: ConsoleCensusRow[]): string {
 
 export function computeCohortUnitEconomics(
   summary: ConsoleCohortSummary | null | undefined,
-  activeCountOverride?: number
+  activeCountOverride?: number,
 ) {
   const seniors = activeCountOverride ?? summary?.total_seniors ?? 0;
   const monthlyB2bRevEur = Math.round(seniors * 13.8 * 100) / 100; // 0.46 EUR/day * 30
@@ -686,9 +711,9 @@ function madridClock(now: Date): { dateKey: string; hour: number; isoDay: number
     Sun: 7,
   };
   return {
-    dateKey: `${parts['year'] ?? "2026"}-${parts['month'] ?? "01"}-${parts['day'] ?? "01"}`,
-    hour: Number(parts['hour'] ?? 11),
-    isoDay: weekdayMap[parts['weekday'] ?? "Mon"] ?? 1,
+    dateKey: `${parts["year"] ?? "2026"}-${parts["month"] ?? "01"}-${parts["day"] ?? "01"}`,
+    hour: Number(parts["hour"] ?? 11),
+    isoDay: weekdayMap[parts["weekday"] ?? "Mon"] ?? 1,
   };
 }
 
@@ -705,7 +730,7 @@ function sameMadridDay(iso: string | null, dateKey: string): boolean {
  */
 export function computeTodayScheduleCoverage(
   census: ConsoleCensusRow[],
-  now = new Date()
+  now = new Date(),
 ): {
   entries: DailyAgendaEntry[];
   completedCount: number;
@@ -724,7 +749,8 @@ export function computeTodayScheduleCoverage(
 
   for (const row of census) {
     const scheduledHour = row.schedule_call_hour ?? 11;
-    const days = row.schedule_days && row.schedule_days.length > 0 ? row.schedule_days : [1, 2, 3, 4, 5, 6, 7];
+    const days =
+      row.schedule_days && row.schedule_days.length > 0 ? row.schedule_days : [1, 2, 3, 4, 5, 6, 7];
     const calledToday = sameMadridDay(row.latest_call_at, dateKey);
 
     if (!row.schedule_active || !days.includes(isoDay)) {
@@ -750,7 +776,10 @@ export function computeTodayScheduleCoverage(
     }
 
     if (
-      (calledToday && (row.latest_call_status === "no_contesta" || row.latest_call_status === "urgencia_en_curso" || row.latest_call_status === "error")) ||
+      (calledToday &&
+        (row.latest_call_status === "no_contesta" ||
+          row.latest_call_status === "urgencia_en_curso" ||
+          row.latest_call_status === "error")) ||
       (!calledToday && hour > scheduledHour)
     ) {
       overdueCount += 1;
@@ -806,7 +835,10 @@ export type ClinicalSeriesPoint = {
   nivelAlerta: string;
 };
 
-export function buildClinicalChartSeries(logs: CallLogRow[], limit = 14): {
+export function buildClinicalChartSeries(
+  logs: CallLogRow[],
+  limit = 14,
+): {
   points: ClinicalSeriesPoint[];
   baselineAvgPct: number | null;
   latestPct: number | null;
@@ -815,7 +847,10 @@ export function buildClinicalChartSeries(logs: CallLogRow[], limit = 14): {
   latestLexicalPct: number | null;
 } {
   const completed = [...logs]
-    .filter((l) => l.status === "completada" && typeof (l.global_pct ?? l.report?.global_pct) === "number")
+    .filter(
+      (l) =>
+        l.status === "completada" && typeof (l.global_pct ?? l.report?.global_pct) === "number",
+    )
     .sort((a, b) => +new Date(a.created_at) - +new Date(b.created_at))
     .slice(-limit);
 
@@ -828,7 +863,10 @@ export function buildClinicalChartSeries(logs: CallLogRow[], limit = 14): {
 
     return {
       id: l.id,
-      dateLabel: new Date(l.created_at).toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" }),
+      dateLabel: new Date(l.created_at).toLocaleDateString("es-ES", {
+        day: "2-digit",
+        month: "2-digit",
+      }),
       fullDate: new Date(l.created_at).toLocaleString("es-ES", {
         day: "numeric",
         month: "short",
@@ -838,9 +876,12 @@ export function buildClinicalChartSeries(logs: CallLogRow[], limit = 14): {
       globalPct,
       uclaWellbeingPct: typeof uclaRaw === "number" ? Math.round(uclaRaw) : null,
       yesavageWellbeingPct: typeof gdsRaw === "number" ? Math.round(gdsRaw) : null,
-      lexicalPct: typeof bio?.riqueza_lexica_pct === "number" ? Math.round(bio.riqueza_lexica_pct) : null,
-      wordsPerTurn: typeof bio?.palabras_por_respuesta === "number" ? bio.palabras_por_respuesta : null,
-      latencySec: typeof bio?.latencia_respuesta_seg === "number" ? bio.latencia_respuesta_seg : null,
+      lexicalPct:
+        typeof bio?.riqueza_lexica_pct === "number" ? Math.round(bio.riqueza_lexica_pct) : null,
+      wordsPerTurn:
+        typeof bio?.palabras_por_respuesta === "number" ? bio.palabras_por_respuesta : null,
+      latencySec:
+        typeof bio?.latencia_respuesta_seg === "number" ? bio.latencia_respuesta_seg : null,
       nivelAlerta: r?.nivel_alerta || l.nivel_alerta || "VERDE",
     };
   });
@@ -892,9 +933,12 @@ export function extractLifeStoryQuotes(logs: CallLogRow[]): LifeStoryItem[] {
       log.report.recuerdo_biografico_nuevo.trim().length > 4
         ? log.report.recuerdo_biografico_nuevo.trim()
         : null;
-    const rawMotivos = Array.isArray(log.report?.motivos_clinicos) ? log.report.motivos_clinicos : [];
+    const rawMotivos = Array.isArray(log.report?.motivos_clinicos)
+      ? log.report.motivos_clinicos
+      : [];
     const motivosClinicos = rawMotivos.filter((m): m is string => typeof m === "string");
-    const quote = quotes.find((q) => typeof q === "string" && q.trim().length > 4)?.trim() || memoryHighlight;
+    const quote =
+      quotes.find((q) => typeof q === "string" && q.trim().length > 4)?.trim() || memoryHighlight;
     if (!quote) continue;
     const norm = quote.toLowerCase();
     if (seen.has(norm)) continue;
@@ -982,13 +1026,19 @@ export function computePersonalVocalBaseline(logs: CallLogRow[]): PersonalVocalB
       ? Math.round(latest.bio.latencia_respuesta_seg * 10) / 10
       : null;
   const latestRepetitionIndex =
-    typeof latest.bio.indice_repeticion_tema === "number" ? latest.bio.indice_repeticion_tema : null;
+    typeof latest.bio.indice_repeticion_tema === "number"
+      ? latest.bio.indice_repeticion_tema
+      : null;
   const latestLatencyVariabilitySec =
-    typeof latest.bio.variabilidad_latencia_seg === "number" ? latest.bio.variabilidad_latencia_seg : null;
+    typeof latest.bio.variabilidad_latencia_seg === "number"
+      ? latest.bio.variabilidad_latencia_seg
+      : null;
   const latestSpeechRatePpm =
     typeof latest.bio.velocidad_habla_ppm === "number" ? latest.bio.velocidad_habla_ppm : null;
   const latestIntraCallTrend =
-    typeof latest.bio.tendencia_intra_llamada === "string" ? latest.bio.tendencia_intra_llamada : null;
+    typeof latest.bio.tendencia_intra_llamada === "string"
+      ? latest.bio.tendencia_intra_llamada
+      : null;
 
   if (prior.length === 0) {
     return {
@@ -1011,7 +1061,7 @@ export function computePersonalVocalBaseline(logs: CallLogRow[]): PersonalVocalB
   }
 
   const baselineLexicalPct = Math.round(
-    prior.reduce((sum, x) => sum + x.bio.riqueza_lexica_pct, 0) / prior.length
+    prior.reduce((sum, x) => sum + x.bio.riqueza_lexica_pct, 0) / prior.length,
   );
   const priorWords = prior
     .map((x) => x.bio.palabras_por_respuesta)
@@ -1144,7 +1194,9 @@ export function computePredictiveRiskRadar(params: {
     drivers.push({
       id: "triage_red",
       label: "Estado actual en Alerta ROJA",
-      detail: senior.active_alert_id ? "Alerta activa pendiente de cierre." : "Prioridad máxima de triaje.",
+      detail: senior.active_alert_id
+        ? "Alerta activa pendiente de cierre."
+        : "Prioridad máxima de triaje.",
       points: pts,
       severity: "high",
     });
@@ -1153,7 +1205,10 @@ export function computePredictiveRiskRadar(params: {
     rawScore += pts;
     drivers.push({
       id: "triage_yellow",
-      label: senior.latest_nivel_alerta === "AMARILLO" ? "Triaje en seguimiento AMARILLO" : "Alerta operativa abierta",
+      label:
+        senior.latest_nivel_alerta === "AMARILLO"
+          ? "Triaje en seguimiento AMARILLO"
+          : "Alerta operativa abierta",
       detail: senior.latest_headline || "Alerta activa en cola de coordinación.",
       points: pts,
       severity: "medium",
@@ -1178,7 +1233,10 @@ export function computePredictiveRiskRadar(params: {
     rawScore += pts;
     drivers.push({
       id: "scales_mod",
-      label: ucla !== null && ucla >= 6 ? `Riesgo de soledad (UCLA-3 ${ucla}/9)` : `Ánimo sensible (GDS-5 ${gds}/5)`,
+      label:
+        ucla !== null && ucla >= 6
+          ? `Riesgo de soledad (UCLA-3 ${ucla}/9)`
+          : `Ánimo sensible (GDS-5 ${gds}/5)`,
       detail: "Señal preventiva para acompañamiento humano o prescripción social.",
       points: pts,
       severity: "medium",
@@ -1186,7 +1244,8 @@ export function computePredictiveRiskRadar(params: {
   }
 
   // 4. Personal vocal & cognitive drift
-  const vocalState = latestLog?.report?.evaluacion_escalas?.indicadores_vocales_cognitivos?.estado ?? null;
+  const vocalState =
+    latestLog?.report?.evaluacion_escalas?.indicadores_vocales_cognitivos?.estado ?? null;
   if (vocalState === "DESORIENTACION_CONFUSION") {
     const pts = 18;
     rawScore += pts;
@@ -1221,7 +1280,8 @@ export function computePredictiveRiskRadar(params: {
 
   if (
     (vocalBaseline.latestRepetitionIndex !== null && vocalBaseline.latestRepetitionIndex >= 0.35) ||
-    (vocalBaseline.latestLatencyVariabilitySec !== null && vocalBaseline.latestLatencyVariabilitySec >= 4.0)
+    (vocalBaseline.latestLatencyVariabilitySec !== null &&
+      vocalBaseline.latestLatencyVariabilitySec >= 4.0)
   ) {
     const pts = 10;
     rawScore += pts;
@@ -1260,7 +1320,10 @@ export function computePredictiveRiskRadar(params: {
     rawScore += pts;
     drivers.push({
       id: "selfcare",
-      label: pendingMedCount > 0 ? "Incidencia reciente en medicación" : "Irregularidad reiterada en sueño/nutrición",
+      label:
+        pendingMedCount > 0
+          ? "Incidencia reciente en medicación"
+          : "Irregularidad reiterada en sueño/nutrición",
       detail:
         pendingMedCount > 0
           ? `Adherencia dudosa o pendiente en ${pendingMedCount} de las últimas ${recentThree.length} llamadas.`
@@ -1271,7 +1334,9 @@ export function computePredictiveRiskRadar(params: {
   }
 
   // 6. Contact continuity & recent human follow-up mitigation
-  const newestFirstLogs = [...logs].sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+  const newestFirstLogs = [...logs].sort(
+    (a, b) => +new Date(b.created_at) - +new Date(a.created_at),
+  );
   let consecutiveNoAnswer = 0;
   for (const l of newestFirstLogs) {
     if (l.status === "no_contesta") consecutiveNoAnswer += 1;
@@ -1282,7 +1347,8 @@ export function computePredictiveRiskRadar(params: {
   }
 
   const lastCallMs = senior.latest_call_at ? +new Date(senior.latest_call_at) : null;
-  const hoursSinceCall = lastCallMs && !Number.isNaN(lastCallMs) ? (now.getTime() - lastCallMs) / 3_600_000 : null;
+  const hoursSinceCall =
+    lastCallMs && !Number.isNaN(lastCallMs) ? (now.getTime() - lastCallMs) / 3_600_000 : null;
   if (consecutiveNoAnswer >= 1 || senior.latest_call_status === "no_contesta") {
     const pts = consecutiveNoAnswer >= 2 ? 16 : 10;
     rawScore += pts;
@@ -1369,7 +1435,10 @@ export function computePredictiveRiskRadar(params: {
   }
   nextBestActions.push({
     id: "nba_dossier",
-    label: pendingMedCount > 0 ? "Verificar medicación y anotar dossier" : "Registrar intervención en dossier",
+    label:
+      pendingMedCount > 0
+        ? "Verificar medicación y anotar dossier"
+        : "Registrar intervención en dossier",
     rationale:
       pendingMedCount > 0
         ? "Incidencia de adherencia terapéutica detectada en llamadas recientes."
@@ -1408,7 +1477,7 @@ export async function signPayloadHmacSha256(payloadText: string, secret: string)
     enc.encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
-    ["sign"]
+    ["sign"],
   );
   const sigBuf = await globalThis.crypto.subtle.sign("HMAC", key, enc.encode(payloadText));
   const bytes = new Uint8Array(sigBuf);
@@ -1464,7 +1533,12 @@ function parseIpv6Hextets(raw: string): number[] | null {
 }
 
 export function isPrivateOrReservedIp(ipRaw: string): boolean {
-  const ip = ipRaw.trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0] ?? "";
+  const ip =
+    ipRaw
+      .trim()
+      .toLowerCase()
+      .replace(/^\[|\]$/g, "")
+      .split("%")[0] ?? "";
   if (!ip) return true;
 
   const v4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
@@ -1480,7 +1554,10 @@ export function isPrivateOrReservedIp(ipRaw: string): boolean {
     // ::/128 unspecified or ::1/128 loopback or ::/96 IPv4-compatible
     if (isAllZeroPrefix6 && h[5] === 0) return true;
     // ::ffff:0:0/96 IPv4-mapped & RFC 2765 ::ffff:0:0:0/96 IPv4-translated
-    if ((isAllZeroPrefix6 && h[5] === 0xffff) || (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0xffff && h[5] === 0)) {
+    if (
+      (isAllZeroPrefix6 && h[5] === 0xffff) ||
+      (h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0xffff && h[5] === 0)
+    ) {
       const a = (h[6]! >>> 8) & 0xff;
       const b = h[6]! & 0xff;
       const c = (h[7]! >>> 8) & 0xff;
@@ -1488,7 +1565,11 @@ export function isPrivateOrReservedIp(ipRaw: string): boolean {
       return isPrivateOrReservedIpv4Parts(a, b, c, d);
     }
     // 64:ff9b::/96 or 64:ff9b:1::/48 NAT64
-    if (h[0] === 0x0064 && h[1] === 0xff9b && (h[2] === 0x0001 || (h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0))) {
+    if (
+      h[0] === 0x0064 &&
+      h[1] === 0xff9b &&
+      (h[2] === 0x0001 || (h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0))
+    ) {
       return true;
     }
     // 100::/64 Discard-only
@@ -1510,7 +1591,9 @@ export function isPrivateOrReservedIp(ipRaw: string): boolean {
   return true;
 }
 
-export function validateWebhookTargetUrl(rawUrl: string): { ok: true; url: URL } | { ok: false; reason: string } {
+export function validateWebhookTargetUrl(
+  rawUrl: string,
+): { ok: true; url: URL } | { ok: false; reason: string } {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl.trim());
@@ -1525,7 +1608,10 @@ export function validateWebhookTargetUrl(rawUrl: string): { ok: true; url: URL }
     return { ok: false, reason: "No se permiten credenciales incrustadas en la URL." };
   }
 
-  const host = parsed.hostname.toLowerCase().replace(/\.+$/, "").replace(/^\[|\]$/g, "");
+  const host = parsed.hostname
+    .toLowerCase()
+    .replace(/\.+$/, "")
+    .replace(/^\[|\]$/g, "");
   if (!host) return { ok: false, reason: "Hostname vacío." };
   if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) {
     return { ok: false, reason: "Hostname numérico no permitido." };
@@ -1585,8 +1671,8 @@ export function computeB2BPayerEvidenceReport(params: {
     typeof summary?.filter_green_pct === "number"
       ? Math.round(summary.filter_green_pct)
       : calls30d > 0
-      ? Math.round((greenCalls / calls30d) * 100)
-      : 0;
+        ? Math.round((greenCalls / calls30d) * 100)
+        : 0;
   const savedHumanHours30d = Math.round(((greenCalls * 12) / 60) * 10) / 10;
   const medAdherencePct =
     summary && summary.med_evaluated_30d > 0
@@ -1602,13 +1688,13 @@ export function computeB2BPayerEvidenceReport(params: {
   const ambientSensorsEur = 92.0;
 
   const savingVsClassicTelecarePct = Math.round(
-    ((classicTelecareEur - oyeMonthlyUnitCostEur) / classicTelecareEur) * 100
+    ((classicTelecareEur - oyeMonthlyUnitCostEur) / classicTelecareEur) * 100,
   );
   const savingVsAmbientSensorsPct = Math.round(
-    ((ambientSensorsEur - oyeMonthlyUnitCostEur) / ambientSensorsEur) * 100
+    ((ambientSensorsEur - oyeMonthlyUnitCostEur) / ambientSensorsEur) * 100,
   );
   const projectedCohortMonthlySavingVsTelecareEur = Math.round(
-    activeSeniors * (classicTelecareEur - oyeMonthlyUnitCostEur)
+    activeSeniors * (classicTelecareEur - oyeMonthlyUnitCostEur),
   );
 
   const lines = [
@@ -1639,7 +1725,10 @@ export function computeB2BPayerEvidenceReport(params: {
   };
 }
 
-export function buildFhirR4Bundle(row: ConsoleCensusRow, referenceIso = "2026-12-01T10:00:00.000Z") {
+export function buildFhirR4Bundle(
+  row: ConsoleCensusRow,
+  referenceIso = "2026-12-01T10:00:00.000Z",
+) {
   const nowIso = row.latest_call_at || referenceIso;
   const patientRef = `Patient/${row.senior_id}`;
   const entries: Record<string, unknown>[] = [
@@ -1673,8 +1762,8 @@ export function buildFhirR4Bundle(row: ConsoleCensusRow, referenceIso = "2026-12
                     row.latest_nivel_alerta === "ROJO"
                       ? "Urgencia / Derivación inmediata Anillo 2-3"
                       : row.latest_nivel_alerta === "AMARILLO"
-                      ? "Seguimiento preventivo comunitario"
-                      : "Estable · Filtrado sin intervención",
+                        ? "Seguimiento preventivo comunitario"
+                        : "Estable · Filtrado sin intervención",
                 },
               ],
             },
@@ -1693,14 +1782,34 @@ export function buildFhirR4Bundle(row: ConsoleCensusRow, referenceIso = "2026-12
       resource: {
         resourceType: "Observation",
         status: "final",
-        category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "survey" }] }],
+        category: [
+          {
+            coding: [
+              {
+                system: "http://terminology.hl7.org/CodeSystem/observation-category",
+                code: "survey",
+              },
+            ],
+          },
+        ],
         code: {
-          coding: [{ system: "https://oye.app/fhir/metrics", code: "wellbeing-index-pct", display: "OYE Global Wellbeing Index" }],
+          coding: [
+            {
+              system: "https://oye.app/fhir/metrics",
+              code: "wellbeing-index-pct",
+              display: "OYE Global Wellbeing Index",
+            },
+          ],
           text: "Índice Global de Bienestar OYE (%)",
         },
         subject: { reference: patientRef },
         effectiveDateTime: nowIso,
-        valueQuantity: { value: row.latest_global_pct, unit: "%", system: "http://unitsofmeasure.org", code: "%" },
+        valueQuantity: {
+          value: row.latest_global_pct,
+          unit: "%",
+          system: "http://unitsofmeasure.org",
+          code: "%",
+        },
       },
     });
   }
@@ -1711,9 +1820,24 @@ export function buildFhirR4Bundle(row: ConsoleCensusRow, referenceIso = "2026-12
       resource: {
         resourceType: "Observation",
         status: "final",
-        category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "survey" }] }],
+        category: [
+          {
+            coding: [
+              {
+                system: "http://terminology.hl7.org/CodeSystem/observation-category",
+                code: "survey",
+              },
+            ],
+          },
+        ],
         code: {
-          coding: [{ system: "https://loinc.org", code: "106418-7", display: "Three-Item Loneliness Scale" }],
+          coding: [
+            {
+              system: "https://loinc.org",
+              code: "106418-7",
+              display: "Three-Item Loneliness Scale",
+            },
+          ],
           text: "UCLA 3-Item Loneliness Scale (estimación conversacional)",
         },
         subject: { reference: patientRef },
@@ -1729,9 +1853,24 @@ export function buildFhirR4Bundle(row: ConsoleCensusRow, referenceIso = "2026-12
       resource: {
         resourceType: "Observation",
         status: "final",
-        category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "survey" }] }],
+        category: [
+          {
+            coding: [
+              {
+                system: "http://terminology.hl7.org/CodeSystem/observation-category",
+                code: "survey",
+              },
+            ],
+          },
+        ],
         code: {
-          coding: [{ system: "https://loinc.org", code: "48545-8", display: "Geriatric depression scale (GDS) short version total" }],
+          coding: [
+            {
+              system: "https://loinc.org",
+              code: "48545-8",
+              display: "Geriatric depression scale (GDS) short version total",
+            },
+          ],
           text: "Yesavage GDS-5 Screening Ánimo (estimación conversacional)",
         },
         subject: { reference: patientRef },
@@ -1747,14 +1886,34 @@ export function buildFhirR4Bundle(row: ConsoleCensusRow, referenceIso = "2026-12
       resource: {
         resourceType: "Observation",
         status: "final",
-        category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "exam" }] }],
+        category: [
+          {
+            coding: [
+              {
+                system: "http://terminology.hl7.org/CodeSystem/observation-category",
+                code: "exam",
+              },
+            ],
+          },
+        ],
         code: {
-          coding: [{ system: "https://oye.app/fhir/biomarkers", code: "vocal-lexical-richness-pct", display: "Conversational Lexical Richness" }],
+          coding: [
+            {
+              system: "https://oye.app/fhir/biomarkers",
+              code: "vocal-lexical-richness-pct",
+              display: "Conversational Lexical Richness",
+            },
+          ],
           text: "Biomarcador Vocal · Riqueza Léxica (%)",
         },
         subject: { reference: patientRef },
         effectiveDateTime: nowIso,
-        valueQuantity: { value: row.latest_riqueza_lexica, unit: "%", system: "http://unitsofmeasure.org", code: "%" },
+        valueQuantity: {
+          value: row.latest_riqueza_lexica,
+          unit: "%",
+          system: "http://unitsofmeasure.org",
+          code: "%",
+        },
       },
     });
   }
@@ -1818,7 +1977,9 @@ export function computeModelProvenanceBadge(log: CallLogRow): {
   label: string;
   tone: "llm" | "rules" | "sim" | "legacy";
 } {
-  const isSim = Boolean(log.is_simulated || (log.conversation_id && log.conversation_id.startsWith("sim-")));
+  const isSim = Boolean(
+    log.is_simulated || (log.conversation_id && log.conversation_id.startsWith("sim-")),
+  );
   if (isSim) {
     return { label: "Simulación / Test", tone: "sim" };
   }
@@ -1860,7 +2021,9 @@ export function useSeniorDossier(seniorId?: string) {
       }
       const obj = data as Record<string, unknown>;
       return {
-        interventions: Array.isArray(obj["interventions"]) ? (obj["interventions"] as CareInterventionRow[]) : [],
+        interventions: Array.isArray(obj["interventions"])
+          ? (obj["interventions"] as CareInterventionRow[])
+          : [],
         alerts: Array.isArray(obj["alerts"]) ? (obj["alerts"] as DossierAlertRow[]) : [],
       };
     },
@@ -1941,9 +2104,13 @@ export function useConsoleRealtimeSync(enabled = true) {
       .on("postgres_changes", { event: "*", schema: "public", table: "care_interventions" }, () => {
         void qc.invalidateQueries({ queryKey: ["console"] });
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "community_resources" }, () => {
-        void qc.invalidateQueries({ queryKey: ["console"] });
-      })
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "community_resources" },
+        () => {
+          void qc.invalidateQueries({ queryKey: ["console"] });
+        },
+      )
       .on("postgres_changes", { event: "*", schema: "public", table: "webhook_deliveries" }, () => {
         void qc.invalidateQueries({ queryKey: ["console", "webhook-deliveries"] });
       })

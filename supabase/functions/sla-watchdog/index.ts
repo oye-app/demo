@@ -21,6 +21,17 @@ async function sha256Equal(a: string, b: string): Promise<boolean> {
   return diff === 0;
 }
 
+function sanitizeVar(val: unknown, maxLen = 400): string {
+  return String(val ?? "")
+    .replace(/\p{Cc}+/gu, " ")
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .replace(/[<>]/g, "")
+    .replace(/\{\{|\}\}/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
+}
+
 function getMadridHourAndDate(now = new Date()): { hour: number; dateKey: string } {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
@@ -29,13 +40,13 @@ function getMadridHourAndDate(now = new Date()): { hour: number; dateKey: string
       month: "2-digit",
       day: "2-digit",
       hour: "2-digit",
-      hour12: false,
+      hourCycle: "h23",
     })
       .formatToParts(now)
       .map((p) => [p.type, p.value])
   );
   return {
-    hour: Number(parts.hour ?? 12),
+    hour: Number(parts.hour ?? 12) % 24,
     dateKey: `${parts.year ?? "2026"}-${parts.month ?? "01"}-${parts.day ?? "01"}`,
   };
 }
@@ -188,44 +199,187 @@ Deno.serve(async (req: Request) => {
             .in("person_id", scopedIds)
             .gte("created_at", retryFromIso)
             .lte("created_at", retryToIso)
-            .limit(20)
+            .order("created_at", { ascending: false })
+            .limit(40)
         : { data: [] };
 
-    const uniqueRetrySeniors = new Map<string, { person_id: string; nombre: string; phone: string }>();
+    const uniqueRetrySeniors = new Map<string, { person_id: string; nombre: string; phone: string; call_at: string }>();
     for (const r of noAnswerCandidates ?? []) {
       if (r.person_id && scopedIdSet.has(r.person_id) && !uniqueRetrySeniors.has(r.person_id)) {
         uniqueRetrySeniors.set(r.person_id, {
           person_id: r.person_id,
           nombre: r.nombre || "Persona",
           phone: r.telefono_usuario || "",
+          call_at: r.created_at,
         });
       }
     }
 
-    let retriesDispatched = 0;
-    const makeUrl = Deno.env.get("MAKE_START_CALL_URL")?.trim();
-    if (!dryRun && dispatchRetries && !quietHours && makeUrl && uniqueRetrySeniors.size > 0) {
-      for (const item of uniqueRetrySeniors.values()) {
-        const todayStart = `${dateKey}T00:00:00Z`;
-        const { count: todayAttempts } = await sb
-          .from("call_logs")
-          .select("id", { count: "exact", head: true })
-          .eq("person_id", item.person_id)
-          .gte("created_at", todayStart);
-        if ((todayAttempts ?? 0) >= 3) continue;
+    // Filter out any senior whose LATEST call today is newer or no longer 'no_contesta'
+    if (uniqueRetrySeniors.size > 0) {
+      const candidateIds = Array.from(uniqueRetrySeniors.keys());
+      const since24hIso = new Date(now.getTime() - 24 * 3600_000).toISOString();
+      const { data: recentForCandidates } = await sb
+        .from("call_logs")
+        .select("person_id, status, created_at")
+        .in("person_id", candidateIds)
+        .gte("created_at", since24hIso)
+        .order("created_at", { ascending: false })
+        .limit(200);
 
-        const res = await fetch(makeUrl, {
-          method: "POST",
-          signal: AbortSignal.timeout(8000),
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            person_id: item.person_id,
-            name: item.nombre,
-            phone: item.phone,
-            retry_reason: "telecross_auto_retry_15m",
-          }),
-        }).catch(() => null);
-        if (res?.ok) retriesDispatched += 1;
+      const latestByPerson = new Map<string, { status: string; created_at: string }>();
+      for (const row of recentForCandidates ?? []) {
+        if (row.person_id && !latestByPerson.has(row.person_id)) {
+          latestByPerson.set(row.person_id, { status: row.status, created_at: row.created_at });
+        }
+      }
+
+      for (const [pid, item] of uniqueRetrySeniors.entries()) {
+        const latest = latestByPerson.get(pid);
+        if (latest && (latest.status !== "no_contesta" || latest.created_at > item.call_at)) {
+          uniqueRetrySeniors.delete(pid);
+        }
+      }
+    }
+
+    let retriesDispatched = 0;
+    const rawMakeUrl = Deno.env.get("MAKE_START_CALL_URL")?.trim() || "";
+    const makeUrl = rawMakeUrl.startsWith("https://") ? rawMakeUrl : "";
+    const preferElevenLabsDirect = Deno.env.get("ELEVENLABS_DIRECT_CALL") === "true";
+    const elApiKey = (Deno.env.get("ELEVENLABS_API_KEY") || Deno.env.get("XI_API_KEY") || "").trim();
+    const elAgentId = (Deno.env.get("ELEVENLABS_AGENT_ID") || "agent_4201m54gasp6fq2sh0ar3endww5m").trim();
+    const elPhoneId = (Deno.env.get("ELEVENLABS_PHONE_NUMBER_ID") || "phnum_8601m5513kqqe0a94d58jtyn2bzd").trim();
+    const E164_RE = /^\+[1-9]\d{6,14}$/;
+    const normalizeE164 = (raw: string): string | null => {
+      const cleaned = raw.trim().replace(/[^\d+]/g, "");
+      if (!cleaned) return null;
+      const norm = cleaned.startsWith("00")
+        ? "+" + cleaned.slice(2).replace(/\+/g, "")
+        : cleaned.startsWith("+")
+          ? "+" + cleaned.slice(1).replace(/\+/g, "")
+          : cleaned.length === 9
+            ? "+34" + cleaned
+            : "+" + cleaned;
+      return E164_RE.test(norm) ? norm : null;
+    };
+
+    if (!dryRun && dispatchRetries && !quietHours && (makeUrl || elApiKey) && uniqueRetrySeniors.size > 0) {
+      const candidateIds = Array.from(uniqueRetrySeniors.keys());
+      const { data: eligibleSeniors } = await sb
+        .from("seniors")
+        .select("id, name, phone, active, is_demo, consent_at, consent_revoked_at")
+        .in("id", candidateIds)
+        .eq("active", true)
+        .eq("is_demo", false)
+        .not("consent_at", "is", null)
+        .is("consent_revoked_at", null);
+      const eligibleMap = new Map((eligibleSeniors ?? []).map((s) => [s.id, s]));
+
+      const recordRetryLog = async (
+        conversationId: string | null,
+        callSid: string | null,
+        personId: string,
+        safeName: string,
+        targetPhone: string
+      ) => {
+        const resolvedConvId = conversationId || `retry-${personId}-${Date.now()}`;
+        await sb.from("call_logs").upsert(
+          {
+            conversation_id: resolvedConvId,
+            call_sid: callSid,
+            person_id: personId,
+            nombre: safeName.split(/\s+/)[0] || "Persona",
+            telefono_usuario: targetPhone,
+            status: "llamando",
+            llamada_inicio: new Date().toISOString(),
+            is_simulated: false,
+          },
+          { onConflict: "conversation_id" }
+        );
+      };
+
+      for (const item of uniqueRetrySeniors.values()) {
+        const seniorRow = eligibleMap.get(item.person_id);
+        if (!seniorRow || !seniorRow.consent_at) continue;
+        const targetPhone = normalizeE164(seniorRow.phone || item.phone || "");
+        if (!targetPhone) continue;
+
+        const since26hIso = new Date(now.getTime() - 26 * 3600_000).toISOString();
+        const { data: recentCalls } = await sb
+          .from("call_logs")
+          .select("created_at")
+          .eq("person_id", item.person_id)
+          .gte("created_at", since26hIso);
+        const todayMadridAttempts = (recentCalls ?? []).filter(
+          (rc) => getMadridHourAndDate(new Date(rc.created_at)).dateKey === dateKey
+        ).length;
+        if (todayMadridAttempts >= 3) continue;
+
+        const safeName = sanitizeVar(seniorRow.name || item.nombre || "", 100) || "usted";
+        let dispatched = false;
+
+        const tryElevenLabsRetry = async () => {
+          if (!elApiKey) return false;
+          const elRes = await fetch("https://api.elevenlabs.io/v1/convai/twilio/outbound-call", {
+            method: "POST",
+            signal: AbortSignal.timeout(10000),
+            headers: { "Content-Type": "application/json", "xi-api-key": elApiKey },
+            body: JSON.stringify({
+              agent_id: elAgentId,
+              agent_phone_number_id: elPhoneId,
+              to_number: targetPhone,
+              call_recording_enabled: false,
+              conversation_initiation_client_data: {
+                dynamic_variables: {
+                  person_id: sanitizeVar(item.person_id, 64),
+                  name: safeName,
+                  full_name: safeName,
+                  last_call_memory: "Segundo intento automático de llamada tras no contestar hace unos minutos.",
+                  last_alert_level: "AMARILLO",
+                  clinical_focus_mode: "seguimiento_sintoma",
+                  call_mode_hint: "seguimiento_cercano_3min",
+                },
+              },
+            }),
+          }).catch(() => null);
+
+          if (!elRes?.ok) return false;
+          const elJson = (await elRes.json().catch(() => ({}))) as {
+            success?: boolean;
+            conversation_id?: string;
+            callSid?: string;
+          };
+          if (elJson.success === false) return false;
+          await recordRetryLog(elJson.conversation_id ?? null, elJson.callSid ?? null, item.person_id, safeName, targetPhone);
+          return true;
+        };
+
+        const tryMakeRetry = async () => {
+          if (!makeUrl) return false;
+          const res = await fetch(makeUrl, {
+            method: "POST",
+            signal: AbortSignal.timeout(8000),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              person_id: item.person_id,
+              name: safeName,
+              phone: targetPhone,
+              retry_reason: "telecross_auto_retry_15m",
+            }),
+          }).catch(() => null);
+          if (!res?.ok) return false;
+          const makeJson = (await res.json().catch(() => ({}))) as { conversation_id?: string; call_sid?: string };
+          await recordRetryLog(makeJson.conversation_id ?? null, makeJson.call_sid ?? null, item.person_id, safeName, targetPhone);
+          return true;
+        };
+
+        if (preferElevenLabsDirect) {
+          dispatched = (await tryElevenLabsRetry()) || (await tryMakeRetry());
+        } else {
+          dispatched = (await tryMakeRetry()) || (await tryElevenLabsRetry());
+        }
+
+        if (dispatched) retriesDispatched += 1;
       }
     }
 

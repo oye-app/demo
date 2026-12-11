@@ -153,6 +153,14 @@ function Call() {
     try {
       const res = await triggerOutbound({ data: { personId: sid } });
       if (res.ok) {
+        if (res.simulated) {
+          toast.info(
+            "Cuenta demo: usa «Simular llamada» para probar la experiencia sin consumo PSTN.",
+          );
+          setMode("idle");
+          setCallStartedAt(null);
+          return;
+        }
         if (res.conversation_id) {
           setActiveConvId(res.conversation_id);
         }

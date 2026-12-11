@@ -1,0 +1,31 @@
+name: OYE Pilot Scheduler & SLA Watchdog
+
+on:
+  schedule:
+    # Runs every 15 minutes; Madrid quiet hours (22:00-07:59 CET/CEST) are enforced server-side
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  dispatch-calls-and-watchdog:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run daily scheduled check-ins
+        if: ${{ secrets.LOVABLE_CRON_SECRET != '' }}
+        run: |
+          curl -sS -f -X POST "https://demo-pi-rose-73.vercel.app/api/public/jobs/llamadas" \
+            -H "Authorization: Bearer ${{ secrets.LOVABLE_CRON_SECRET }}" \
+            -H "Content-Type: application/json"
+
+      - name: Run SLA Watchdog & Telecross 15m auto-retries
+        if: ${{ secrets.SLA_WATCHDOG_CRON_SECRET != '' }}
+        run: |
+          curl -sS -f -X POST "https://lkbplpptjkajtyvcdier.supabase.co/functions/v1/sla-watchdog" \
+            -H "x-cron-secret: ${{ secrets.SLA_WATCHDOG_CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -d '{"heal_stuck_calls":true,"dispatch_retries":true}'
+
+      - name: Report unconfigured cron secrets cleanly
+        if: ${{ secrets.LOVABLE_CRON_SECRET == '' && secrets.SLA_WATCHDOG_CRON_SECRET == '' }}
+        run: |
+          echo "Scheduler skipped: add LOVABLE_CRON_SECRET and SLA_WATCHDOG_CRON_SECRET in GitHub Actions secrets before starting the live pilot."

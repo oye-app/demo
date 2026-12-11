@@ -3,15 +3,18 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
+  AlertTriangle,
   BarChart3,
   Building2,
   Calculator,
+  CheckCircle2,
   HandHeart,
   Inbox,
   LogOut,
   Plus,
   RefreshCw,
   Settings,
+  ShieldCheck,
   Smartphone,
   Trash2,
   Users,
@@ -33,6 +36,7 @@ import "@lovable.dev/cloud-auth-js/styles.css";
 import { BigButton, OyeLogo, btn } from "@/components/oye";
 import { useDeviceMode } from "@/lib/device-mode";
 import { DeviceModeBadge } from "@/components/device-mode-badge";
+import { isValidE164Phone, normalizePhoneToE164 } from "@/lib/phone";
 
 export const Route = createFileRoute("/admin")({
   ssr: false,
@@ -313,6 +317,7 @@ function Editor() {
   const { isDesktop } = useDeviceMode();
   const [tab, setTab] = useState<Tab>("resumen");
   const [pending, setPending] = useState(0);
+  const [orgVersion, setOrgVersion] = useState(0);
   const refreshPending = () =>
     supabase
       .from("referrals")
@@ -392,8 +397,8 @@ function Editor() {
         {tab === "voluntarios" && <ListEditor kind="volunteers" />}
         {tab === "organizacion" && (
           <div className={isDesktop ? "grid gap-6 lg:grid-cols-2 items-start" : ""}>
-            <CoordinatorAccess />
-            <OrgEditor />
+            <CoordinatorAccess orgVersion={orgVersion} />
+            <OrgEditor onOrgSaved={() => setOrgVersion((n) => n + 1)} />
           </div>
         )}
       </div>
@@ -422,6 +427,191 @@ const startOfToday = () => {
   d.setHours(0, 0, 0, 0);
   return d;
 };
+
+type PilotReadinessReport = {
+  ok: boolean;
+  telephony: {
+    elevenlabs_configured: boolean;
+    make_configured: boolean;
+    direct_preferred: boolean;
+    caller_id_prefix: string | null;
+    non_spanish_caller_warning: boolean;
+  };
+  runtime: {
+    service_role_configured: boolean;
+    cron_secret_configured: boolean;
+    public_demo_enabled: boolean;
+    madrid_hour: number;
+    quiet_hours_active: boolean;
+  };
+  cohort: {
+    organizations_count: number;
+    coordinators_count: number;
+    real_active_seniors: number;
+    e164_ready_seniors: number;
+    rgpd_consented_seniors: number;
+    active_real_schedules: number;
+  };
+};
+
+function PilotReadinessCard({ go }: { go: (t: Tab) => void }) {
+  const [report, setReport] = useState<PilotReadinessReport | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const loadReadiness = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) {
+        setErrorMsg("Sesión sin token disponible.");
+        return;
+      }
+      const res = await fetch("/api/pilot-readiness", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json = (await res.json()) as PilotReadinessReport;
+      setReport(json);
+    } catch {
+      setErrorMsg("No se pudo comprobar el estado técnico del piloto.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadReadiness();
+  }, [loadReadiness]);
+
+  if (loading && !report) {
+    return (
+      <section className="rounded-3xl bg-card p-5 shadow-card" aria-label="Preparación de piloto">
+        <p className="text-sm font-semibold text-muted-foreground">
+          Comprobando preparación técnica del piloto…
+        </p>
+      </section>
+    );
+  }
+
+  if (errorMsg || !report) {
+    return (
+      <section className="rounded-3xl bg-card p-5 shadow-card" aria-label="Preparación de piloto">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-destructive">{errorMsg ?? "Estado no disponible"}</p>
+          <button
+            type="button"
+            onClick={() => void loadReadiness()}
+            className="min-h-10 rounded-xl border bg-secondary px-3 py-1.5 text-xs font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Reintentar
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const telephonyReady = report.telephony.elevenlabs_configured || report.telephony.make_configured;
+  const checks: { ok: boolean; warn?: boolean; label: string; detail: string; targetTab?: Tab }[] =
+    [
+      {
+        ok: telephonyReady,
+        warn: telephonyReady && report.telephony.non_spanish_caller_warning,
+        label: "Telefonía saliente (ElevenLabs / Make)",
+        detail: !telephonyReady
+          ? "Falta ELEVENLABS_API_KEY o MAKE_START_CALL_URL en servidor."
+          : report.telephony.non_spanish_caller_warning
+            ? `Conectado (${report.telephony.caller_id_prefix}...) · Aviso: se recomienda número español +34 para piloto.`
+            : `Operativo (${report.telephony.caller_id_prefix ? `Caller ID ${report.telephony.caller_id_prefix}` : "listo"}).`,
+      },
+      {
+        ok: report.runtime.service_role_configured && report.runtime.cron_secret_configured,
+        label: "Motor de llamadas diarias (Cron + Service Role)",
+        detail:
+          report.runtime.service_role_configured && report.runtime.cron_secret_configured
+            ? `Configurado · Hora Madrid ${String(report.runtime.madrid_hour).padStart(2, "0")}:00 (${report.runtime.quiet_hours_active ? "silencio 22–08h" : "ventana activa"}).`
+            : "Falta SUPABASE_SERVICE_ROLE_KEY o LOVABLE_CRON_SECRET en Vercel.",
+      },
+      {
+        ok: report.cohort.organizations_count > 0 && report.cohort.coordinators_count > 0,
+        label: "Organización piloto y coordinación",
+        detail: `${report.cohort.organizations_count} org · ${report.cohort.coordinators_count} coordinadores asignados`,
+        targetTab: "organizacion",
+      },
+      {
+        ok:
+          report.cohort.real_active_seniors > 0 &&
+          report.cohort.e164_ready_seniors === report.cohort.real_active_seniors &&
+          report.cohort.rgpd_consented_seniors === report.cohort.real_active_seniors,
+        label: "Cohorte real lista (E.164 + Consentimiento RGPD)",
+        detail: `${report.cohort.rgpd_consented_seniors}/${report.cohort.real_active_seniors} con consentimiento · ${report.cohort.e164_ready_seniors}/${report.cohort.real_active_seniors} E.164 · ${report.cohort.active_real_schedules} agendas activas`,
+        targetTab: "personas",
+      },
+    ];
+
+  return (
+    <section
+      className="rounded-3xl bg-card p-5 shadow-card space-y-3"
+      aria-label="Preparación de piloto"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <ShieldCheck className="size-5 text-primary" aria-hidden="true" />
+          <h2 className="font-bold">Checklist Pre-Piloto (Producción)</h2>
+        </div>
+        <button
+          type="button"
+          onClick={() => void loadReadiness()}
+          disabled={loading}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border bg-secondary px-3 py-1.5 text-xs font-bold text-foreground hover:bg-secondary/80 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+          Actualizar
+        </button>
+      </div>
+      <ul className="space-y-2">
+        {checks.map((c) => (
+          <li
+            key={c.label}
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${
+              c.ok && !c.warn
+                ? "border-emerald-200 bg-emerald-50/60"
+                : c.warn
+                  ? "border-amber-200 bg-amber-50/70"
+                  : "border-rose-200 bg-rose-50/60"
+            }`}
+          >
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <p className="flex items-center gap-1.5 font-bold text-foreground">
+                {c.ok && !c.warn ? (
+                  <CheckCircle2 className="size-4 shrink-0 text-emerald-700" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle
+                    className={`size-4 shrink-0 ${c.warn ? "text-amber-700" : "text-rose-700"}`}
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{c.label}</span>
+              </p>
+              <p className="text-muted-foreground tabular-nums">{c.detail}</p>
+            </div>
+            {c.targetTab && (
+              <button
+                type="button"
+                onClick={() => go(c.targetTab!)}
+                className="min-h-9 shrink-0 rounded-xl border bg-card px-2.5 py-1 text-xs font-bold text-primary hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Configurar →
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function Summary({ go }: { go: (t: Tab) => void }) {
   const [hideDemo, setHideDemo] = useState(true);
@@ -577,6 +767,7 @@ function Summary({ go }: { go: (t: Tab) => void }) {
 
   return (
     <div className="space-y-4">
+      <PilotReadinessCard go={go} />
       <section className="rounded-3xl bg-card p-5 shadow-card" aria-label="Actividad">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-bold">Actividad</h2>
@@ -732,6 +923,8 @@ type Ref = {
 function Referrals({ onChange }: { onChange: () => void }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<Ref[]>([]);
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [targetOrgId, setTargetOrgId] = useState<string>("");
   const [show, setShow] = useState<"pending" | "all">("pending");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -744,13 +937,19 @@ function Referrals({ onChange }: { onChange: () => void }) {
     try {
       let q = supabase.from("referrals").select("*").order("created_at", { ascending: false });
       if (show === "pending") q = q.eq("status", "pending");
-      const { data, error } = await q;
+      const [{ data, error }, { data: orgList }] = await Promise.all([
+        q,
+        supabase.from("organizations").select("id, name").order("created_at", { ascending: true }),
+      ]);
       if (reqId !== reqRef.current) return;
       if (error) {
         toast.error("No se pudieron cargar las recomendaciones.");
         return;
       }
       setRows((data ?? []) as Ref[]);
+      const loadedOrgs = orgList ?? [];
+      setOrgs(loadedOrgs);
+      setTargetOrgId((prev) => prev || loadedOrgs[0]?.id || "");
     } finally {
       if (reqId === reqRef.current) setLoading(false);
     }
@@ -764,13 +963,14 @@ function Referrals({ onChange }: { onChange: () => void }) {
     if (busyId) return;
     setBusyId(r.id);
     try {
-      const orgId = await resolveTenantOrgId();
+      const orgId = targetOrgId || (await resolveTenantOrgId());
+      const normalizedPhone = normalizePhoneToE164(r.person_phone || "") ?? r.person_phone;
       const ins =
         r.kind === "senior"
           ? await supabase.from("seniors").insert({
               name: r.person_name,
               age: r.person_age,
-              phone: r.person_phone,
+              phone: normalizedPhone,
               org_id: orgId,
               is_demo: false,
               consent_at: new Date().toISOString(),
@@ -781,7 +981,7 @@ function Referrals({ onChange }: { onChange: () => void }) {
             })
           : await supabase.from("volunteers").insert({
               name: r.person_name,
-              phone: r.person_phone,
+              phone: normalizedPhone,
               neighborhood: r.neighborhood,
               org_id: orgId,
               is_demo: false,
@@ -938,6 +1138,25 @@ function Referrals({ onChange }: { onChange: () => void }) {
               {busyId ? "Activando…" : "Confirmar y dar de alta"}
             </Button>
           </div>
+          {orgs.length > 1 && (
+            <label className="block pt-1">
+              <span className="mb-1 block text-xs font-semibold text-muted-foreground">
+                Organización de destino
+              </span>
+              <select
+                aria-label="Organización de destino para alta"
+                value={targetOrgId}
+                onChange={(e) => setTargetOrgId(e.target.value)}
+                className={input}
+              >
+                {orgs.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </AlertDialogContent>
       </AlertDialog>
     </div>
@@ -969,29 +1188,44 @@ type Row = {
   name: string;
   age?: number | null;
   phone?: string;
+  org_id?: string | null;
   is_demo?: boolean;
+  consent_at?: string | null;
+  consent_revoked_at?: string | null;
   [k: string]: unknown;
 };
 
 function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
   const qc = useQueryClient();
   const [rows, setRows] = useState<Row[]>([]);
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [selectedOrgId, setSelectedOrgId] = useState<string>("");
   const [hideDemo, setHideDemo] = useState(true);
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<Row | null>(null);
+  const [confirmConsent, setConfirmConsent] = useState<{
+    row: Row;
+    action: "grant" | "revoke";
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [moods, setMoods] = useState<Record<string, Mood>>({});
   const reqRef = useRef(0);
 
   const load = useCallback(async () => {
     const reqId = ++reqRef.current;
-    const { data, error } = await supabase.from(kind).select("*").order("created_at");
+    const [{ data, error }, { data: orgList }] = await Promise.all([
+      supabase.from(kind).select("*").order("created_at"),
+      supabase.from("organizations").select("id, name").order("created_at", { ascending: true }),
+    ]);
     if (reqId !== reqRef.current) return;
     if (error) {
       toast.error("No se pudo cargar la lista.");
       return;
     }
     setRows((data ?? []) as Row[]);
+    const loadedOrgs = orgList ?? [];
+    setOrgs(loadedOrgs);
+    setSelectedOrgId((prev) => prev || loadedOrgs[0]?.id || "");
     if (kind === "seniors") {
       const { data: c, error: cErr } = await supabase
         .from("check_ins")
@@ -1006,6 +1240,38 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
       setMoods({});
     }
   }, [kind]);
+
+  async function applyConsentChange(seniorId: string, action: "grant" | "revoke") {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const patch =
+        action === "grant"
+          ? {
+              consent_at: new Date().toISOString(),
+              consent_by: "admin_verified",
+              consent_version: "rgpd-v1",
+              consent_revoked_at: null,
+            }
+          : {
+              consent_revoked_at: new Date().toISOString(),
+            };
+      const { error } = await supabase.from("seniors").update(patch).eq("id", seniorId);
+      if (error) {
+        toast.error("No se pudo actualizar el consentimiento RGPD.");
+        return;
+      }
+      toast.success(
+        action === "grant"
+          ? "Consentimiento RGPD Art. 9.2(a) registrado."
+          : "Consentimiento revocado (RGPD Art. 7.3): llamadas bloqueadas.",
+      );
+      setConfirmConsent(null);
+      await load();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function logMood(id: string, mood: Mood) {
     const prev = moods[id];
@@ -1033,11 +1299,21 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
     if (busy) return;
     setBusy(true);
     try {
-      let payload = values;
+      const normalizedValues = { ...values };
+      if (typeof normalizedValues["phone"] === "string" && normalizedValues["phone"].trim()) {
+        const e164 = normalizePhoneToE164(normalizedValues["phone"]);
+        if (!e164) {
+          toast.error("El teléfono debe tener un formato E.164 válido (ej. +34612345678).");
+          return;
+        }
+        normalizedValues["phone"] = e164;
+      }
+
+      let payload = normalizedValues;
       if (editing === "new") {
-        const orgId = await resolveTenantOrgId();
+        const orgId = selectedOrgId || (await resolveTenantOrgId());
         payload = {
-          ...values,
+          ...normalizedValues,
           org_id: orgId,
           is_demo: false,
           ...(kind === "seniors"
@@ -1125,6 +1401,23 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
             Toque un color para anotar su ánimo de hoy.
           </p>
         )}
+        {orgs.length > 1 && (
+          <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+            <span>Org alta:</span>
+            <select
+              aria-label="Organización para nuevas altas"
+              value={selectedOrgId}
+              onChange={(e) => setSelectedOrgId(e.target.value)}
+              className="h-9 rounded-xl border bg-card px-2.5 text-xs font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {orgs.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {hasReal && (
           <button
             type="button"
@@ -1160,6 +1453,24 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
                     DEMO
                   </span>
                 )}
+                {kind === "seniors" && r.consent_revoked_at && (
+                  <span className="shrink-0 rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-900">
+                    RGPD revocado
+                  </span>
+                )}
+                {kind === "seniors" &&
+                  r.is_demo === false &&
+                  !r.consent_at &&
+                  !r.consent_revoked_at && (
+                    <span className="shrink-0 rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-900">
+                      RGPD pendiente
+                    </span>
+                  )}
+                {kind === "seniors" && r.is_demo === false && !isValidE164Phone(r.phone) && (
+                  <span className="shrink-0 rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-900">
+                    Sin E.164
+                  </span>
+                )}
               </span>
               <span className="block truncate text-sm tabular-nums text-muted-foreground">
                 {r[activeKey]
@@ -1168,8 +1479,32 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
                     : "Disponible"
                   : "En pausa"}
                 {r.phone ? ` · ${r.phone}` : ""}
+                {orgs.length > 1 && r.org_id
+                  ? ` · ${orgs.find((o) => o.id === r.org_id)?.name ?? ""}`
+                  : ""}
               </span>
             </button>
+            {kind === "seniors" &&
+              r.is_demo === false &&
+              (!r.consent_at || r.consent_revoked_at ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmConsent({ row: r, action: "grant" })}
+                  className="min-h-9 shrink-0 rounded-xl border border-primary/30 bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary/15 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Confirmar RGPD
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmConsent({ row: r, action: "revoke" })}
+                  className="min-h-9 shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Revocar RGPD
+                </button>
+              ))}
             {kind === "seniors" && (
               <div className="flex gap-1" role="group" aria-label={`Cómo está ${r.name} hoy`}>
                 {MOODS.map((m) => (
@@ -1220,6 +1555,43 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
           </div>
         </AlertDialogContent>
       </AlertDialog>
+      <AlertDialog
+        open={!!confirmConsent}
+        onOpenChange={(open) => {
+          if (!open && !busy) setConfirmConsent(null);
+        }}
+      >
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+          <AlertDialogTitle>
+            {confirmConsent?.action === "grant"
+              ? `Confirmar consentimiento RGPD · ${confirmConsent.row.name}`
+              : `Revocar consentimiento RGPD · ${confirmConsent?.row.name}`}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {confirmConsent?.action === "grant"
+              ? "Confirma que la persona mayor o su representante legal ha otorgado consentimiento explícito RGPD Art. 9.2(a) para recibir llamadas."
+              : "Conforme al Art. 7.3 RGPD, revocar el consentimiento bloqueará de inmediato cualquier llamada saliente o entrante personalizada."}
+          </AlertDialogDescription>
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+            <AlertDialogCancel disabled={busy}>Cancelar</AlertDialogCancel>
+            <Button
+              type="button"
+              variant={confirmConsent?.action === "revoke" ? "destructive" : "default"}
+              disabled={busy}
+              onClick={() =>
+                confirmConsent &&
+                void applyConsentChange(confirmConsent.row.id, confirmConsent.action)
+              }
+            >
+              {busy
+                ? "Aplicando…"
+                : confirmConsent?.action === "grant"
+                  ? "Confirmar RGPD"
+                  : "Sí, revocar"}
+            </Button>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -1255,15 +1627,16 @@ function RowForm({
       return;
     }
     const rawPhone = String(v["phone"] ?? "").trim();
-    if (rawPhone && !/^[+()\d\s-]{7,24}$/.test(rawPhone)) {
-      toast.error("Formato de teléfono no válido.");
+    const normalizedPhone = rawPhone ? normalizePhoneToE164(rawPhone) : "";
+    if (rawPhone && !normalizedPhone) {
+      toast.error("Introduce un teléfono válido en formato español (9 dígitos) o E.164 (+34...).");
       return;
     }
     if (needsRgpdConsent && !rgpdConsent) {
       toast.error("Confirma el consentimiento explícito RGPD Art. 9.2(a) antes de guardar.");
       return;
     }
-    const out: Record<string, unknown> = { ...v, name: trimmedName, phone: rawPhone };
+    const out: Record<string, unknown> = { ...v, name: trimmedName, phone: normalizedPhone };
     for (const f of fields) {
       if (f.type === "number") {
         if (out[f.key] === "" || out[f.key] === null) {
@@ -1348,62 +1721,227 @@ function RowForm({
   );
 }
 
-function OrgEditor() {
+type OrganizationRecord = {
+  id: string;
+  legacy_id: number | null;
+  name: string;
+  neighborhood: string;
+  phone: string;
+  email: string;
+  sector: string;
+  daily_rate_eur: number;
+};
+
+const EMPTY_ORG_FORM = {
+  name: "",
+  neighborhood: "Madrid",
+  phone: "",
+  email: "",
+  sector: "ong",
+  daily_rate_eur: "0.46",
+};
+
+function OrgEditor({ onOrgSaved }: { onOrgSaved?: () => void }) {
   const qc = useQueryClient();
-  const [v, setV] = useState({ name: "", neighborhood: "", phone: "", email: "" });
+  const [orgs, setOrgs] = useState<OrganizationRecord[]>([]);
+  const [selectedId, setSelectedId] = useState<string>("new");
+  const [v, setV] = useState(EMPTY_ORG_FORM);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    supabase
-      .from("organization")
-      .select("name, neighborhood, phone, email")
-      .eq("id", 1)
-      .maybeSingle()
-      .then(
-        ({ data, error }) => {
-          if (!error && data) setV(data);
-        },
-        () => {},
-      );
+
+  const loadOrgs = useCallback(async (preferredId?: string) => {
+    const { data, error } = await supabase
+      .from("organizations")
+      .select("id, legacy_id, name, neighborhood, phone, email, sector, daily_rate_eur")
+      .order("created_at", { ascending: true });
+    if (!error && data && data.length > 0) {
+      setOrgs(data);
+      const target = (preferredId && data.find((o) => o.id === preferredId)) || data[0]!;
+      setSelectedId(target.id);
+      setV({
+        name: target.name,
+        neighborhood: target.neighborhood,
+        phone: target.phone,
+        email: target.email,
+        sector: target.sector,
+        daily_rate_eur: String(target.daily_rate_eur ?? 0.46),
+      });
+    } else {
+      setOrgs([]);
+      setSelectedId("new");
+      setV(EMPTY_ORG_FORM);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadOrgs();
+  }, [loadOrgs]);
+
+  function handleSelectOrg(id: string) {
+    setSelectedId(id);
+    if (id === "new") {
+      setV(EMPTY_ORG_FORM);
+      return;
+    }
+    const found = orgs.find((o) => o.id === id);
+    if (found) {
+      setV({
+        name: found.name,
+        neighborhood: found.neighborhood,
+        phone: found.phone,
+        email: found.email,
+        sector: found.sector,
+        daily_rate_eur: String(found.daily_rate_eur ?? 0.46),
+      });
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !v.name.trim()) return;
     setBusy(true);
     try {
-      const { error } = await supabase.from("organization").upsert({ id: 1, ...v });
-      if (error) {
-        toast.error("No se pudo guardar.");
-        return;
+      const rate = Number(v.daily_rate_eur);
+      const payload = {
+        name: v.name.trim(),
+        neighborhood: v.neighborhood.trim() || "Madrid",
+        phone: v.phone.trim(),
+        email: v.email.trim(),
+        sector: v.sector.trim() || "ong",
+        daily_rate_eur: Number.isFinite(rate) && rate >= 0 ? rate : 0.46,
+      };
+
+      if (selectedId === "new") {
+        const { data: inserted, error } = await supabase
+          .from("organizations")
+          .insert(payload)
+          .select("id")
+          .single();
+        if (error || !inserted) {
+          toast.error("No se pudo crear la organización piloto.");
+          return;
+        }
+        toast.success("Organización piloto creada.");
+        qc.invalidateQueries({ queryKey: ["public-data"] });
+        onOrgSaved?.();
+        await loadOrgs(inserted.id);
+      } else {
+        const { error } = await supabase.from("organizations").update(payload).eq("id", selectedId);
+        if (error) {
+          toast.error("No se pudo actualizar la organización.");
+          return;
+        }
+        const edited = orgs.find((o) => o.id === selectedId);
+        if (edited?.legacy_id === 1) {
+          await supabase.from("organization").upsert({
+            id: 1,
+            name: payload.name,
+            neighborhood: payload.neighborhood,
+            phone: payload.phone,
+            email: payload.email,
+          });
+        }
+        toast.success("Organización guardada.");
+        qc.invalidateQueries({ queryKey: ["public-data"] });
+        onOrgSaved?.();
+        await loadOrgs(selectedId);
       }
-      toast.success("Guardado");
-      qc.invalidateQueries({ queryKey: ["public-data"] });
     } finally {
       setBusy(false);
     }
   }
+
   const f: [keyof typeof v, string, string][] = [
-    ["name", "Nombre de la organización", "text"],
-    ["neighborhood", "Barrio", "text"],
-    ["phone", "Teléfono", "tel"],
-    ["email", "Correo", "email"],
+    ["name", "Nombre de la organización / piloto", "text"],
+    ["neighborhood", "Distrito / Área", "text"],
+    ["phone", "Teléfono de coordinación", "tel"],
+    ["email", "Correo de coordinación", "email"],
   ];
+
   return (
-    <form onSubmit={submit} className="space-y-4">
-      {f.map(([k, l, t]) => (
-        <label key={k} className="block">
-          <span className="mb-1 block text-sm font-semibold text-muted-foreground">{l}</span>
-          <input
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-xl font-extrabold">Organizaciones piloto</h2>
+        <button
+          type="button"
+          onClick={() => handleSelectOrg("new")}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+          Nueva organización
+        </button>
+      </div>
+      {orgs.length > 0 && (
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold text-muted-foreground">
+            Entidad seleccionada
+          </span>
+          <select
+            aria-label="Seleccionar organización"
+            value={selectedId}
+            onChange={(e) => handleSelectOrg(e.target.value)}
             className={input}
-            type={t}
-            required={k === "name"}
-            maxLength={200}
-            value={v[k]}
-            onChange={(e) => setV({ ...v, [k]: e.target.value })}
-          />
+          >
+            {orgs.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name} ({o.neighborhood})
+              </option>
+            ))}
+            <option value="new">+ Crear nueva organización piloto…</option>
+          </select>
         </label>
-      ))}
-      <BigButton disabled={busy}>{busy ? "Guardando…" : "Guardar"}</BigButton>
-    </form>
+      )}
+      <form onSubmit={submit} className="space-y-4">
+        {f.map(([k, l, t]) => (
+          <label key={k} className="block">
+            <span className="mb-1 block text-sm font-semibold text-muted-foreground">{l}</span>
+            <input
+              className={input}
+              type={t}
+              required={k === "name"}
+              maxLength={200}
+              value={v[k]}
+              onChange={(e) => setV({ ...v, [k]: e.target.value })}
+            />
+          </label>
+        ))}
+        <div className="grid grid-cols-2 gap-3">
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold text-muted-foreground">Sector</span>
+            <select
+              className={input}
+              value={v.sector}
+              onChange={(e) => setV({ ...v, sector: e.target.value })}
+            >
+              <option value="ong">ONG / Fundación</option>
+              <option value="ayuntamiento">Ayuntamiento</option>
+              <option value="aseguradora">Aseguradora / Teleasistencia</option>
+              <option value="residencia">Residencia / Senior Living</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold text-muted-foreground">
+              Coste día (€)
+            </span>
+            <input
+              className={input}
+              type="number"
+              step="0.01"
+              min="0"
+              max="100"
+              value={v.daily_rate_eur}
+              onChange={(e) => setV({ ...v, daily_rate_eur: e.target.value })}
+            />
+          </label>
+        </div>
+        <BigButton disabled={busy}>
+          {busy
+            ? "Guardando…"
+            : selectedId === "new"
+              ? "Crear organización piloto"
+              : "Guardar cambios"}
+        </BigButton>
+      </form>
+    </section>
   );
 }
 
@@ -1523,9 +2061,11 @@ function LinkRequests() {
   );
 }
 
-function CoordinatorAccess() {
+function CoordinatorAccess({ orgVersion = 0 }: { orgVersion?: number }) {
   const [profiles, setProfiles] = useState<{ id: string; full_name: string }[]>([]);
-  const [approved, setApproved] = useState<string[]>([]);
+  const [approvedMap, setApprovedMap] = useState<Record<string, string | null>>({});
+  const [orgs, setOrgs] = useState<{ id: string; name: string }[]>([]);
+  const [targetOrgId, setTargetOrgId] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [confirmTarget, setConfirmTarget] = useState<{
     id: string;
@@ -1534,30 +2074,38 @@ function CoordinatorAccess() {
   } | null>(null);
 
   const load = useCallback(async () => {
-    const [p, c] = await Promise.all([
+    const [p, c, o] = await Promise.all([
       supabase.from("profiles").select("id,full_name").eq("persona", "ong"),
-      supabase.from("coordinators").select("user_id"),
+      supabase.from("coordinators").select("user_id, org_id"),
+      supabase.from("organizations").select("id, name").order("created_at", { ascending: true }),
     ]);
-    if (p.error || c.error) {
+    if (p.error || c.error || o.error) {
       toast.error("No se pudo cargar el acceso de coordinación.");
       return;
     }
     setProfiles(p.data ?? []);
-    setApproved((c.data ?? []).map((x) => x.user_id));
+    const map: Record<string, string | null> = {};
+    for (const row of c.data ?? []) {
+      map[row.user_id] = row.org_id;
+    }
+    setApprovedMap(map);
+    const orgList = o.data ?? [];
+    setOrgs(orgList);
+    setTargetOrgId((prev) => prev || orgList[0]?.id || "");
   }, []);
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, orgVersion]);
 
   async function toggle(id: string) {
     if (busy) return;
     setBusy(true);
     try {
       let r;
-      if (approved.includes(id)) {
+      if (id in approvedMap) {
         r = await supabase.from("coordinators").delete().eq("user_id", id);
       } else {
-        const orgId = await resolveTenantOrgId();
+        const orgId = targetOrgId || (await resolveTenantOrgId());
         r = await supabase.from("coordinators").insert({ user_id: id, org_id: orgId });
       }
       if (r.error) {
@@ -1576,19 +2124,47 @@ function CoordinatorAccess() {
   return (
     <section className="mb-5 space-y-3">
       <h2 className="text-xl font-extrabold">Acceso de coordinación</h2>
+      {orgs.length > 0 && (
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold text-muted-foreground">
+            Organización a asignar al autorizar
+          </span>
+          <select
+            aria-label="Organización destino para coordinación"
+            value={targetOrgId}
+            onChange={(e) => setTargetOrgId(e.target.value)}
+            className={input}
+          >
+            {orgs.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {profiles.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No hay cuentas de entidad registradas todavía.
         </p>
       ) : (
         profiles.map((p) => {
-          const isApproved = approved.includes(p.id);
+          const isApproved = p.id in approvedMap;
+          const assignedOrgName =
+            orgs.find((o) => o.id === approvedMap[p.id])?.name ?? "Sin organización";
           return (
             <div
               key={p.id}
               className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-3"
             >
-              <span className="min-w-0 flex-1 truncate font-semibold">{p.full_name}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{p.full_name}</p>
+                {isApproved && (
+                  <p className="truncate text-xs text-muted-foreground">
+                    Organización: {assignedOrgName}
+                  </p>
+                )}
+              </div>
               <div className="shrink-0">
                 <BigButton
                   type="button"

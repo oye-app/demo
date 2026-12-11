@@ -24,6 +24,7 @@ import { Route as AuthenticatedLlamadaRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
 import { Route as AuthenticatedPersonaRouteImport } from './routes/_authenticated/persona'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiPilotReadinessRouteImport } from './routes/api/pilot-readiness'
 import { Route as ApiStartCallRouteImport } from './routes/api/start-call'
 import { Route as ApiConsoleWebhookTestRouteImport } from './routes/api/console/webhook-test'
 import { Route as ApiPublicCallLogsRouteImport } from './routes/api/public/call-logs'
@@ -103,6 +104,11 @@ const ApiHealthRoute = ApiHealthRouteImport.update({
   path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPilotReadinessRoute = ApiPilotReadinessRouteImport.update({
+  id: '/api/pilot-readiness',
+  path: '/api/pilot-readiness',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStartCallRoute = ApiStartCallRouteImport.update({
   id: '/api/start-call',
   path: '/api/start-call',
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof AuthenticatedPerfilRoute
   '/persona': typeof AuthenticatedPersonaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/pilot-readiness': typeof ApiPilotReadinessRoute
   '/api/start-call': typeof ApiStartCallRoute
   '/api/console/webhook-test': typeof ApiConsoleWebhookTestRoute
   '/api/public/call-logs': typeof ApiPublicCallLogsRoute
@@ -158,6 +165,7 @@ export interface FileRoutesByTo {
   '/perfil': typeof AuthenticatedPerfilRoute
   '/persona': typeof AuthenticatedPersonaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/pilot-readiness': typeof ApiPilotReadinessRoute
   '/api/start-call': typeof ApiStartCallRoute
   '/': typeof AuthenticatedIndexRoute
   '/api/console/webhook-test': typeof ApiConsoleWebhookTestRoute
@@ -180,6 +188,7 @@ export interface FileRoutesById {
   '/_authenticated/perfil': typeof AuthenticatedPerfilRoute
   '/_authenticated/persona': typeof AuthenticatedPersonaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/pilot-readiness': typeof ApiPilotReadinessRoute
   '/api/start-call': typeof ApiStartCallRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/api/console/webhook-test': typeof ApiConsoleWebhookTestRoute
@@ -203,6 +212,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/persona'
     | '/api/health'
+    | '/api/pilot-readiness'
     | '/api/start-call'
     | '/api/console/webhook-test'
     | '/api/public/call-logs'
@@ -222,6 +232,7 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/persona'
     | '/api/health'
+    | '/api/pilot-readiness'
     | '/api/start-call'
     | '/'
     | '/api/console/webhook-test'
@@ -243,6 +254,7 @@ export interface FileRouteTypes {
     | '/_authenticated/perfil'
     | '/_authenticated/persona'
     | '/api/health'
+    | '/api/pilot-readiness'
     | '/api/start-call'
     | '/_authenticated/'
     | '/api/console/webhook-test'
@@ -260,6 +272,7 @@ export interface RootRouteChildren {
   RecomendarRoute: typeof RecomendarRoute
   TerminosRoute: typeof TerminosRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiPilotReadinessRoute: typeof ApiPilotReadinessRoute
   ApiStartCallRoute: typeof ApiStartCallRoute
   ApiConsoleWebhookTestRoute: typeof ApiConsoleWebhookTestRoute
   ApiPublicCallLogsRoute: typeof ApiPublicCallLogsRoute
@@ -373,6 +386,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/pilot-readiness': {
+      id: '/api/pilot-readiness'
+      path: '/api/pilot-readiness'
+      fullPath: '/api/pilot-readiness'
+      preLoaderRoute: typeof ApiPilotReadinessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/start-call': {
       id: '/api/start-call'
       path: '/api/start-call'
@@ -435,6 +455,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecomendarRoute: RecomendarRoute,
   TerminosRoute: TerminosRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiPilotReadinessRoute: ApiPilotReadinessRoute,
   ApiStartCallRoute: ApiStartCallRoute,
   ApiConsoleWebhookTestRoute: ApiConsoleWebhookTestRoute,
   ApiPublicCallLogsRoute: ApiPublicCallLogsRoute,
