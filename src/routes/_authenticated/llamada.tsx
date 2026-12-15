@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import {
   Bell,
@@ -62,6 +62,8 @@ const TALK_STEPS = [
 ];
 
 function Call() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
   const { isDesktop } = useDeviceMode();
   const { user } = useMe();
   const { person, sid } = usePerson();
@@ -73,6 +75,8 @@ function Call() {
   const [simResult, setSimResult] = useState<CallAnalysis | null>(null);
   const [simError, setSimError] = useState("");
   const [callingReal, setCallingReal] = useState(false);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
+  const [demoSandboxNotice, setDemoSandboxNotice] = useState(false);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [callStartedAt, setCallStartedAt] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -146,6 +150,7 @@ function Call() {
     }
     const nowMs = Date.now();
     setCallingReal(true);
+    setDemoSandboxNotice(false);
     setElapsed(0);
     setCallStartedAt(nowMs);
     setActiveConvId(null);
@@ -154,8 +159,9 @@ function Call() {
       const res = await triggerOutbound({ data: { personId: sid } });
       if (res.ok) {
         if (res.simulated) {
+          setDemoSandboxNotice(true);
           toast.info(
-            "Cuenta demo: usa «Simular llamada» para probar la experiencia sin consumo PSTN.",
+            "Cuenta demo: usa «Simulación rápida» aquí o entra con cuenta real en /admin para llamar al teléfono.",
           );
           setMode("idle");
           setCallStartedAt(null);
@@ -212,6 +218,7 @@ function Call() {
 
   // Simulated call logic
   function handleStartSimulation() {
+    setDemoSandboxNotice(false);
     setMode("sim");
     const n = name.trim() || "Carmen";
     personNameRef.current = n;
@@ -266,6 +273,24 @@ function Call() {
 
   const n = name.trim() || "Carmen";
 
+  async function handleSwitchToRealAccount() {
+    if (switchingAccount) return;
+    setSwitchingAccount(true);
+    try {
+      await navigate({ to: "/admin" });
+      await qc.cancelQueries();
+      qc.clear();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
+      if (error) throw error;
+    } catch {
+      toast.error("No se pudo cambiar de sesión. Inténtelo otra vez.");
+    } finally {
+      if (isMountedRef.current) {
+        setSwitchingAccount(false);
+      }
+    }
+  }
+
   // Initial / Pick Screen
   if (mode === "idle" && !isRealActive) {
     const callControls = (
@@ -277,6 +302,25 @@ function Call() {
         <BigButton tone="quiet" onClick={handleStartSimulation}>
           Simulación rápida de demostración
         </BigButton>
+        {demoSandboxNotice && (
+          <div
+            role="status"
+            className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 text-xs text-amber-950 space-y-2"
+          >
+            <p className="font-semibold leading-relaxed">
+              Estás en una cuenta demo pública (protegida contra consumo telefónico real). Para
+              lanzar una llamada real a teléfono, cierra esta sesión demo y entra con cuenta real.
+            </p>
+            <button
+              type="button"
+              disabled={switchingAccount}
+              onClick={() => void handleSwitchToRealAccount()}
+              className="inline-flex min-h-9 items-center rounded-xl bg-amber-950 px-3 py-1.5 text-xs font-bold text-amber-50 hover:bg-amber-900 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {switchingAccount ? "Cambiando…" : "Cerrar demo e ir a /admin"}
+            </button>
+          </div>
+        )}
       </div>
     );
 

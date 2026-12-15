@@ -281,21 +281,19 @@ export function DailyAgendaPanel({
                 <button
                   type="button"
                   onClick={() => onInspect(row.senior_id)}
+                  aria-label={`Expediente de ${row.name}`}
                   className="inline-flex min-h-10 items-center justify-center rounded-xl bg-secondary px-3 text-xs font-bold text-primary hover:bg-secondary/80"
                 >
                   Expediente
                 </button>
-                {bucket !== "paused" && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void navigate({ to: "/llamada", search: { sid: row.senior_id } })
-                    }
-                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90"
-                  >
-                    <PhoneCall className="size-3.5" aria-hidden="true" /> Llamar
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => void navigate({ to: "/llamada", search: { sid: row.senior_id } })}
+                  aria-label={`Llamar a ${row.name}`}
+                  className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-primary px-3 text-xs font-bold text-primary-foreground hover:bg-primary/90"
+                >
+                  <PhoneCall className="size-3.5" aria-hidden="true" /> Llamar
+                </button>
               </div>
             </article>
           ))
@@ -346,21 +344,21 @@ export function DailyAgendaPanel({
                       <button
                         type="button"
                         onClick={() => onInspect(row.senior_id)}
+                        aria-label={`Expediente de ${row.name}`}
                         className="inline-flex min-h-9 items-center rounded-xl bg-secondary px-3 py-1.5 text-xs font-bold text-primary hover:bg-secondary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         Expediente
                       </button>
-                      {bucket !== "paused" && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            void navigate({ to: "/llamada", search: { sid: row.senior_id } })
-                          }
-                          className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          <PhoneCall className="size-3.5" aria-hidden="true" /> Llamar
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void navigate({ to: "/llamada", search: { sid: row.senior_id } })
+                        }
+                        aria-label={`Llamar a ${row.name}`}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <PhoneCall className="size-3.5" aria-hidden="true" /> Llamar
+                      </button>
                     </div>
                   </td>
                 </tr>

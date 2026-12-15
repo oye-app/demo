@@ -26,7 +26,11 @@ import {
   type ConsoleQaMetrics,
   type ConsoleVolunteerRow,
 } from "@/lib/console";
-import { buildOutboundCallContext, extractLifeMemories, matchNeighborhoodPlan } from "@/lib/call-memory";
+import {
+  buildOutboundCallContext,
+  extractLifeMemories,
+  matchNeighborhoodPlan,
+} from "@/lib/call-memory";
 import type { CallLogRow } from "@/lib/call-logs";
 import { DispatchPanel } from "@/components/console/dispatch-panel";
 import { AnalyticsPanel } from "@/components/console/analytics-panel";
@@ -39,7 +43,8 @@ import { RiskRadarCard } from "@/components/console/risk-radar-card";
 import { LivePipelineTester } from "@/components/console/live-pipeline-tester";
 
 vi.mock("@tanstack/react-router", async () => {
-  const actual = await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
+  const actual =
+    await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
   return {
     ...actual,
     useNavigate: () => vi.fn(),
@@ -164,11 +169,13 @@ function makeCallLog(overrides: Partial<CallLogRow> = {}): CallLogRow {
 
 describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
   it("classifyUrgencyTier prioriza críticos, caídas silenciosas >=15 pts y verdes", () => {
-    const urg = classifyUrgencyTier(makeSenior({ latest_call_status: "urgencia_en_curso", latest_nivel_alerta: "ROJO" }));
+    const urg = classifyUrgencyTier(
+      makeSenior({ latest_call_status: "urgencia_en_curso", latest_nivel_alerta: "ROJO" }),
+    );
     expect(urg.tier).toBe("critical");
 
     const silentDrop = classifyUrgencyTier(
-      makeSenior({ latest_nivel_alerta: "VERDE", latest_global_pct: 70, prev_global_pct: 88 })
+      makeSenior({ latest_nivel_alerta: "VERDE", latest_global_pct: 70, prev_global_pct: 88 }),
     );
     expect(silentDrop.tier).toBe("preventive");
     expect(silentDrop.silentDropDelta).toBe(-18);
@@ -191,12 +198,27 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
   it("rankVolunteersForSenior prioriza voluntarios libres del mismo barrio", () => {
     const ranked = rankVolunteersForSenior(
       [
-        makeVolunteer({ id: "v-busy", name: "Marta Busy", neighborhood: "Chamberí", active_visits: 1 }),
-        makeVolunteer({ id: "v-far", name: "Luis Lejos", neighborhood: "Vallecas", active_visits: 0 }),
-        makeVolunteer({ id: "v-best", name: "Javier Cerca", neighborhood: "Chamberí", active_visits: 0 }),
+        makeVolunteer({
+          id: "v-busy",
+          name: "Marta Busy",
+          neighborhood: "Chamberí",
+          active_visits: 1,
+        }),
+        makeVolunteer({
+          id: "v-far",
+          name: "Luis Lejos",
+          neighborhood: "Vallecas",
+          active_visits: 0,
+        }),
+        makeVolunteer({
+          id: "v-best",
+          name: "Javier Cerca",
+          neighborhood: "Chamberí",
+          active_visits: 0,
+        }),
         makeVolunteer({ id: "v-off", name: "Carlos Pausa", available: false }),
       ],
-      "Chamberí"
+      "Chamberí",
     );
 
     expect(ranked[0]?.id).toBe("v-best");
@@ -211,7 +233,7 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
         makeSenior({ senior_id: "s1", neighborhood: "Chamberí" }),
         makeSenior({ senior_id: "s2", neighborhood: "Tetuán" }),
       ],
-      [makeVolunteer({ neighborhood: "Chamberí", available: true })]
+      [makeVolunteer({ neighborhood: "Chamberí", available: true })],
     );
     const tetuan = cov.find((d) => d.neighborhood === "Tetuán");
     const chamberi = cov.find((d) => d.neighborhood === "Chamberí");
@@ -223,12 +245,25 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
     const now = new Date("2026-11-24T12:30:00+01:00");
     const cov = computeTodayScheduleCoverage(
       [
-        makeSenior({ senior_id: "ok", schedule_call_hour: 11, latest_call_at: "2026-11-24T11:05:00+01:00", latest_call_status: "completada" }),
-        makeSenior({ senior_id: "late", schedule_call_hour: 10, latest_call_at: "2026-11-23T10:00:00+01:00" }),
-        makeSenior({ senior_id: "pend", schedule_call_hour: 17, latest_call_at: "2026-11-23T17:00:00+01:00" }),
+        makeSenior({
+          senior_id: "ok",
+          schedule_call_hour: 11,
+          latest_call_at: "2026-11-24T11:05:00+01:00",
+          latest_call_status: "completada",
+        }),
+        makeSenior({
+          senior_id: "late",
+          schedule_call_hour: 10,
+          latest_call_at: "2026-11-23T10:00:00+01:00",
+        }),
+        makeSenior({
+          senior_id: "pend",
+          schedule_call_hour: 17,
+          latest_call_at: "2026-11-23T17:00:00+01:00",
+        }),
         makeSenior({ senior_id: "paused", schedule_active: false }),
       ],
-      now
+      now,
     );
 
     expect(cov.completedCount).toBe(1);
@@ -322,7 +357,9 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
     const llmProv = computeModelProvenanceBadge(makeCallLog({ analyzer_model: "gpt-4o+verified" }));
     expect(llmProv.tone).toBe("llm");
 
-    const rulesProv = computeModelProvenanceBadge(makeCallLog({ analyzer_model: "deterministic_v4" }));
+    const rulesProv = computeModelProvenanceBadge(
+      makeCallLog({ analyzer_model: "deterministic_v4" }),
+    );
     expect(rulesProv.tone).toBe("rules");
 
     const logWithTurns = makeCallLog({
@@ -348,8 +385,13 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
     render(
       <QueryClientProvider client={qc}>
         <VeracityAuditPanel logs={[logWithTurns]} />
-        <AnalyticsPanel census={[makeSenior()]} volunteers={[makeVolunteer()]} summary={null} qaMetrics={qaMetrics} />
-      </QueryClientProvider>
+        <AnalyticsPanel
+          census={[makeSenior()]}
+          volunteers={[makeVolunteer()]}
+          summary={null}
+          qaMetrics={qaMetrics}
+        />
+      </QueryClientProvider>,
     );
 
     expect(screen.getByText(/Transcripción Completa Turno a Turno \(2\)/i)).toBeTruthy();
@@ -375,7 +417,7 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
         <ClinicalTrajectoryChart seniorName="Carmen López" logs={logs} />
         <DailyAgendaPanel census={[senior]} onInspect={() => {}} />
         <FhirViewerCard census={[senior]} />
-      </QueryClientProvider>
+      </QueryClientProvider>,
     );
 
     expect(screen.getByText(/Despacho Inteligente de Voluntariado/i)).toBeTruthy();
@@ -388,9 +430,33 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
     expect(screen.getByText(/3 personas listas para importar/i)).toBeTruthy();
   });
 
+  it("muestra el botón Llamar en DailyAgendaPanel aunque la agenda diaria esté en pausa", () => {
+    const qc = new QueryClient();
+    const pausedSenior = makeSenior({
+      senior_id: "senior-paused",
+      name: "Carmen López",
+      schedule_active: false,
+    });
+    render(
+      <QueryClientProvider client={qc}>
+        <DailyAgendaPanel census={[pausedSenior]} onInspect={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getAllByText(/En pausa/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: /^Llamar a Carmen López$/i })).toHaveLength(2);
+  });
+
   it("computePersonalVocalBaseline ignora filas legacy null y detecta desvío longitudinal real", () => {
     const empty = computePersonalVocalBaseline([
-      makeCallLog({ id: "legacy", report: { nivel_alerta: "VERDE", global_pct: 80, home_headline: "Legacy", summary: "Legacy" } }),
+      makeCallLog({
+        id: "legacy",
+        report: {
+          nivel_alerta: "VERDE",
+          global_pct: 80,
+          home_headline: "Legacy",
+          summary: "Legacy",
+        },
+      }),
     ]);
     expect(empty.sampleCount).toBe(0);
     expect(empty.statusLabel).toBe("sin_datos");
@@ -412,7 +478,12 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
           indicadores_vocales_cognitivos: {
             estado: "FLUIDO_ORIENTADO",
             observacion: "Fluido",
-            biomarcadores: { palabras_totales: 120, palabras_por_respuesta: 20, riqueza_lexica_pct: 86, latencia_respuesta_seg: 2.0 },
+            biomarcadores: {
+              palabras_totales: 120,
+              palabras_por_respuesta: 20,
+              riqueza_lexica_pct: 86,
+              latencia_respuesta_seg: 2.0,
+            },
           },
         },
       },
@@ -429,7 +500,12 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
           indicadores_vocales_cognitivos: {
             estado: "FLUIDO_ORIENTADO",
             observacion: "Fluido",
-            biomarcadores: { palabras_totales: 110, palabras_por_respuesta: 18, riqueza_lexica_pct: 84, latencia_respuesta_seg: 2.2 },
+            biomarcadores: {
+              palabras_totales: 110,
+              palabras_por_respuesta: 18,
+              riqueza_lexica_pct: 84,
+              latencia_respuesta_seg: 2.2,
+            },
           },
         },
       },
@@ -446,7 +522,12 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
           indicadores_vocales_cognitivos: {
             estado: "LENTITUD_MONOSILABOS",
             observacion: "Respuestas escuetas",
-            biomarcadores: { palabras_totales: 35, palabras_por_respuesta: 7, riqueza_lexica_pct: 60, latencia_respuesta_seg: 5.4 },
+            biomarcadores: {
+              palabras_totales: 35,
+              palabras_por_respuesta: 7,
+              riqueza_lexica_pct: 60,
+              latencia_respuesta_seg: 5.4,
+            },
           },
         },
       },
@@ -463,7 +544,11 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
 
   it("computePredictiveRiskRadar explica factores y acciones prioritarias sin inventar datos", () => {
     const stableRadar = computePredictiveRiskRadar({
-      senior: makeSenior({ latest_nivel_alerta: "VERDE", latest_ucla_score: 3, latest_yesavage_score: 0 }),
+      senior: makeSenior({
+        latest_nivel_alerta: "VERDE",
+        latest_ucla_score: 3,
+        latest_yesavage_score: 0,
+      }),
       logs: [makeCallLog()],
       now: new Date("2026-11-24T12:00:00Z"),
     });
@@ -491,7 +576,12 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
           indicadores_vocales_cognitivos: {
             estado: "FLUIDO_ORIENTADO",
             observacion: "Normal",
-            biomarcadores: { palabras_totales: 100, palabras_por_respuesta: 20, riqueza_lexica_pct: 85, latencia_respuesta_seg: 2.0 },
+            biomarcadores: {
+              palabras_totales: 100,
+              palabras_por_respuesta: 20,
+              riqueza_lexica_pct: 85,
+              latencia_respuesta_seg: 2.0,
+            },
           },
         },
       },
@@ -517,7 +607,12 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
           indicadores_vocales_cognitivos: {
             estado: "DESORIENTACION_CONFUSION",
             observacion: "Dudas",
-            biomarcadores: { palabras_totales: 30, palabras_por_respuesta: 6, riqueza_lexica_pct: 55, latencia_respuesta_seg: 6.1 },
+            biomarcadores: {
+              palabras_totales: 30,
+              palabras_por_respuesta: 6,
+              riqueza_lexica_pct: 55,
+              latencia_respuesta_seg: 6.1,
+            },
           },
         },
       },
@@ -555,7 +650,11 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
   it("RiskRadarCard dispara callbacks y LivePipelineTester ejecuta auditoría sandbox sin escribir en DB", async () => {
     const onAction = vi.fn();
     const radar = computePredictiveRiskRadar({
-      senior: makeSenior({ latest_nivel_alerta: "AMARILLO", latest_ucla_score: 7, latest_call_status: "no_contesta" }),
+      senior: makeSenior({
+        latest_nivel_alerta: "AMARILLO",
+        latest_ucla_score: 7,
+        latest_call_status: "no_contesta",
+      }),
       logs: [makeCallLog()],
       now: new Date("2026-11-24T12:00:00Z"),
     });
@@ -579,8 +678,8 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
             indicadores_vocales_cognitivos: { biomarcadores: { riqueza_lexica_pct: 89 } },
           },
         }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      )
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
     );
     globalThis.fetch = mockFetch as typeof fetch;
 
@@ -589,7 +688,7 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
         <div>
           <RiskRadarCard radar={radar} seniorName="Carmen López" onAction={onAction} />
           <LivePipelineTester seniorName="Carmen López" />
-        </div>
+        </div>,
       );
 
       expect(screen.getByText(/Radar Predictivo de Riesgo · Carmen López/i)).toBeTruthy();
@@ -637,7 +736,11 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
     const outbound = buildOutboundCallContext({
       neighborhood: "Chamberí",
       now: wednesdayMadrid,
-      seniorCare: { meds: "Enalapril 10mg", key_contact_name: "Rosa", key_contact_phone: "+34678617031" },
+      seniorCare: {
+        meds: "Enalapril 10mg",
+        key_contact_name: "Rosa",
+        key_contact_phone: "+34678617031",
+      },
       communityResources: [
         {
           name: "Taller de Memoria & Café Comunitario",
@@ -656,7 +759,11 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
             summary: "No tomó medicación",
             recuerdo_biografico_nuevo: "Veranos en San Sebastián",
             evaluacion_escalas: {
-              soledad_ucla: { nivel: "RIESGO_MODERADO", puntuacion_estimada: 6, evidencia_escuchada: "«...»" },
+              soledad_ucla: {
+                nivel: "RIESGO_MODERADO",
+                puntuacion_estimada: 6,
+                evidencia_escuchada: "«...»",
+              },
               autocuidado_y_salud: {
                 alimentacion_hidratacion: "CORRECTO",
                 sueno_descanso: "CORRECTO",
@@ -679,7 +786,19 @@ describe("OYE Consola Web Desktop & Lógica Clínica N1", () => {
       ],
     });
 
-    expect(extractLifeMemories([makeCallLog({ report: { nivel_alerta: "VERDE", global_pct: 80, home_headline: "Bien", summary: "Bien", recuerdo_biografico_nuevo: "Recuerdo X" } })])).toEqual(["Recuerdo X"]);
+    expect(
+      extractLifeMemories([
+        makeCallLog({
+          report: {
+            nivel_alerta: "VERDE",
+            global_pct: 80,
+            home_headline: "Bien",
+            summary: "Bien",
+            recuerdo_biografico_nuevo: "Recuerdo X",
+          },
+        }),
+      ]),
+    ).toEqual(["Recuerdo X"]);
     expect(outbound.life_memories).toContain("Veranos en San Sebastián");
     expect(outbound.life_memories).toContain("Pipín");
     expect(outbound.pending_followups).toContain("Enalapril 10mg");

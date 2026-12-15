@@ -11,6 +11,7 @@ import {
   HandHeart,
   Inbox,
   LogOut,
+  PhoneCall,
   Plus,
   RefreshCw,
   Settings,
@@ -1339,6 +1340,7 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
       toast.success("Guardado");
       setEditing(null);
       qc.invalidateQueries({ queryKey: ["public-data"] });
+      qc.invalidateQueries({ queryKey: ["people"] });
       await load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo guardar.");
@@ -1371,6 +1373,7 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
       }
       setConfirmRemove(null);
       qc.invalidateQueries({ queryKey: ["public-data"] });
+      qc.invalidateQueries({ queryKey: ["people"] });
       await load();
     } finally {
       setBusy(false);
@@ -1484,6 +1487,22 @@ function ListEditor({ kind }: { kind: "seniors" | "volunteers" }) {
                   : ""}
               </span>
             </button>
+            {kind === "seniors" &&
+              r.is_demo === false &&
+              Boolean(r[activeKey]) &&
+              isValidE164Phone(r.phone) &&
+              Boolean(r.consent_at) &&
+              !r.consent_revoked_at && (
+                <Link
+                  to="/llamada"
+                  search={{ sid: r.id }}
+                  aria-label={`Llamar a ${r.name}`}
+                  className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-xl bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <PhoneCall className="size-3.5" aria-hidden="true" />
+                  Llamar
+                </Link>
+              )}
             {kind === "seniors" &&
               r.is_demo === false &&
               (!r.consent_at || r.consent_revoked_at ? (
