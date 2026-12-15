@@ -77,3 +77,53 @@ export const startCall = createServerFn({ method: "POST" })
       throw new Error("No se pudo iniciar la llamada con el servicio de telefonía.");
     }
   });
+
+/**
+ * Reconciles an active/stuck call_logs record directly against ElevenLabs + analyze-call
+ * when the call completes, hits voicemail, or is rejected before webhook delivery.
+ */
+export const reconcileCall = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) =>
+    z
+      .object({
+        personId: z.string().uuid(),
+        conversationId: z
+          .string()
+          .trim()
+          .regex(/^[A-Za-z0-9_-]{4,120}$/)
+          .optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { personId, conversationId } = data;
+    const { data: canCare, error: canCareErr } = await context.supabase.rpc("can_care", {
+      _sid: personId,
+      _uid: context.userId,
+    });
+    if (canCareErr || !canCare) {
+      throw new Error("Sin autorización para consultar esta llamada.");
+    }
+
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const authHeader = getRequest()?.headers.get("authorization") || "";
+    const accessToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : undefined;
+
+    const { reconcileSeniorCall } = await import("@/lib/outbound-call.server");
+    const dataClient = process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim()
+      ? (await import("@/integrations/supabase/client.server")).supabaseAdmin
+      : context.supabase;
+
+    try {
+      return await reconcileSeniorCall({
+        dataClient,
+        seniorId: personId,
+        actorUserId: context.userId,
+        conversationId,
+        accessToken,
+      });
+    } catch {
+      throw new Error("No se pudo actualizar el estado de la llamada.");
+    }
+  });

@@ -232,3 +232,95 @@ export async function startElevenLabsOutboundCall(
     call_sid: response.callSid ?? null,
   };
 }
+
+const SAFE_CONVERSATION_ID_RE = /^[A-Za-z0-9_-]{4,120}$/;
+
+export type ElevenLabsConversationSnapshot = {
+  status: string;
+  transcript: Array<Record<string, unknown>>;
+  durationSec: number;
+  terminationReason: string | null;
+  personId: string | null;
+  externalNumber: string | null;
+};
+
+/**
+ * Reads a live or completed ElevenLabs ConvAI conversation directly on the server
+ * to reconcile UI call_logs state independently of third-party webhook delivery.
+ */
+export async function getElevenLabsConversation(
+  conversationId: string,
+): Promise<ElevenLabsConversationSnapshot | null> {
+  if (isBrowserRuntime()) {
+    throw new Error("getElevenLabsConversation must only run on the server");
+  }
+  ensureLocalEnvLoaded();
+  const apiKey = process.env["ELEVENLABS_API_KEY"]?.trim();
+  const cleanId = conversationId.trim();
+  if (!apiKey || !SAFE_CONVERSATION_ID_RE.test(cleanId)) return null;
+
+  try {
+    const res = await fetch(
+      `https://api.elevenlabs.io/v1/convai/conversations/${encodeURIComponent(cleanId)}`,
+      {
+        headers: { "xi-api-key": apiKey },
+        redirect: "error",
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (res.status === 404) {
+      return {
+        status: "not_found",
+        transcript: [],
+        durationSec: 0,
+        terminationReason: null,
+        personId: null,
+        externalNumber: null,
+      };
+    }
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      status?: string;
+      transcript?: Array<Record<string, unknown>>;
+      conversation_initiation_client_data?: {
+        dynamic_variables?: Record<string, unknown>;
+      };
+      metadata?: {
+        call_duration_secs?: number;
+        termination_reason?: string;
+        phone_call?: {
+          external_number?: string;
+        };
+      };
+    };
+    const cleanStatus = typeof data.status === "string" ? data.status.trim() : "";
+    if (!cleanStatus) return null;
+    const dyn = data.conversation_initiation_client_data?.dynamic_variables;
+    const rawPersonId = typeof dyn?.["person_id"] === "string" ? dyn["person_id"].trim() : "";
+    const rawExternal =
+      typeof data.metadata?.phone_call?.external_number === "string"
+        ? data.metadata.phone_call.external_number
+        : typeof dyn?.["system__called_number"] === "string"
+          ? dyn["system__called_number"]
+          : typeof dyn?.["phone"] === "string"
+            ? dyn["phone"]
+            : "";
+    return {
+      status: cleanStatus,
+      transcript: Array.isArray(data.transcript) ? data.transcript : [],
+      durationSec:
+        typeof data.metadata?.call_duration_secs === "number" &&
+        Number.isFinite(data.metadata.call_duration_secs)
+          ? Math.max(0, Math.round(data.metadata.call_duration_secs))
+          : 0,
+      terminationReason:
+        typeof data.metadata?.termination_reason === "string"
+          ? data.metadata.termination_reason
+          : null,
+      personId: rawPersonId || null,
+      externalNumber: rawExternal.trim() || null,
+    };
+  } catch {
+    return null;
+  }
+}

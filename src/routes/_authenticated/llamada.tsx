@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Bell,
   Brain,
@@ -21,7 +21,7 @@ import { personSearch, usePerson } from "@/lib/people";
 import { useMe } from "@/lib/auth";
 import { supabase } from "@/integrations/supabase/client";
 import { SCENARIOS, type ScenarioKey } from "@/lib/scenarios";
-import { analyzeCall, startCall, type CallAnalysis } from "@/lib/call.functions";
+import { analyzeCall, reconcileCall, startCall, type CallAnalysis } from "@/lib/call.functions";
 import { MOOD, NEED, lonelyLabel, timeAgo, useAlerts } from "@/lib/alerts";
 import { AutoCall } from "@/components/auto-call";
 import { AlertTimeline } from "@/components/alert-timeline";
@@ -79,9 +79,12 @@ function Call() {
   const [demoSandboxNotice, setDemoSandboxNotice] = useState(false);
   const [activeConvId, setActiveConvId] = useState<string | null>(null);
   const [callStartedAt, setCallStartedAt] = useState<number | null>(null);
+  const [dismissedLogId, setDismissedLogId] = useState<string | null>(null);
+  const [dismissedConvId, setDismissedConvId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   const analyze = useServerFn(analyzeCall);
+  const reconcile = useServerFn(reconcileCall);
   const triggerOutbound = useServerFn(startCall);
   const linesRef = useRef(SCENARIOS.bien.lines("Carmen"));
   const personNameRef = useRef(name.trim() || "Carmen");
@@ -124,7 +127,10 @@ function Call() {
   const isRealActive =
     mode === "real" ||
     Boolean(
-      latestLog && ["llamando", "urgencia_en_curso", "analizando"].includes(latestLog.status),
+      latestLog &&
+      latestLog.id !== dismissedLogId &&
+      (!dismissedConvId || latestLog.conversation_id !== dismissedConvId) &&
+      ["llamando", "urgencia_en_curso", "analizando"].includes(latestLog.status),
     );
 
   const isCompleted = Boolean(
@@ -151,6 +157,8 @@ function Call() {
     const nowMs = Date.now();
     setCallingReal(true);
     setDemoSandboxNotice(false);
+    setDismissedLogId(null);
+    setDismissedConvId(null);
     setElapsed(0);
     setCallStartedAt(nowMs);
     setActiveConvId(null);
@@ -185,7 +193,30 @@ function Call() {
   }
 
   const isMountedRef = useRef(true);
+  const reconcilePromiseRef = useRef<Promise<{
+    updated: boolean;
+    status: string | null;
+  } | null> | null>(null);
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const reconcileOnce = useCallback(async (): Promise<{
+    updated: boolean;
+    status: string | null;
+  } | null> => {
+    if (!sid) return null;
+    if (reconcilePromiseRef.current) return reconcilePromiseRef.current;
+    const rawConv = (activeConvId || activeLog?.conversation_id || "").trim();
+    const convId = /^[A-Za-z0-9_-]{4,120}$/.test(rawConv) ? rawConv : undefined;
+    const reqPromise = reconcile({
+      data: { personId: sid, conversationId: convId },
+    })
+      .catch(() => null)
+      .finally(() => {
+        reconcilePromiseRef.current = null;
+      });
+    reconcilePromiseRef.current = reqPromise;
+    return reqPromise;
+  }, [activeConvId, activeLog?.conversation_id, reconcile, sid]);
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -198,6 +229,46 @@ function Call() {
     };
   }, []);
 
+  useEffect(() => {
+    if (callingReal || !isRealActive || isCompleted || !sid) return undefined;
+    const rawConv = (activeConvId || activeLog?.conversation_id || "").trim();
+    if (!rawConv && !activeLog) return undefined;
+    let cancelled = false;
+    const poll = async () => {
+      const res = await reconcileOnce();
+      if (!cancelled && res?.updated && isMountedRef.current) {
+        await refetchLog();
+      }
+    };
+
+    const existingAgeMs = activeLog?.created_at
+      ? Date.now() - new Date(activeLog.created_at).getTime()
+      : 0;
+    let initialTimer: ReturnType<typeof setTimeout> | undefined;
+    if (existingAgeMs >= 8000) {
+      initialTimer = setTimeout(() => {
+        void poll();
+      }, 400);
+    }
+    const interval = setInterval(() => {
+      void poll();
+    }, 4000);
+    return () => {
+      cancelled = true;
+      if (initialTimer) clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, [
+    activeConvId,
+    activeLog,
+    callingReal,
+    isCompleted,
+    isRealActive,
+    reconcileOnce,
+    refetchLog,
+    sid,
+  ]);
+
   async function handleManualRefresh() {
     if (refreshTimerRef.current) {
       clearTimeout(refreshTimerRef.current);
@@ -205,6 +276,9 @@ function Call() {
     }
     setRefreshing(true);
     try {
+      if (sid && isRealActive && !isCompleted) {
+        await reconcileOnce();
+      }
       await refetchLog();
     } finally {
       if (isMountedRef.current) {
@@ -453,6 +527,8 @@ function Call() {
             <BigButton
               tone="ghost"
               onClick={() => {
+                setDismissedLogId(activeLog?.id ?? null);
+                setDismissedConvId(activeConvId ?? activeLog?.conversation_id ?? null);
                 setMode("idle");
                 setElapsed(0);
                 setActiveConvId(null);
@@ -556,10 +632,20 @@ function Call() {
           {/* Completed or Urgent Banner + Full Situation Report Card */}
           {isCompleted && activeLog && (
             <>
-              <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800">
+              <div
+                className={`flex items-center justify-between rounded-2xl border px-4 py-2.5 text-xs font-bold ${
+                  activeLog.status === "completada"
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                    : "border-amber-200 bg-amber-50 text-amber-900"
+                }`}
+              >
                 <span className="flex items-center gap-1.5">
-                  <CheckCircle2 aria-hidden="true" className="size-4" /> Llamada finalizada ·
-                  Informe actualizado en tiempo real
+                  <CheckCircle2 aria-hidden="true" className="size-4" />{" "}
+                  {activeLog.status === "completada"
+                    ? "Llamada finalizada · Informe actualizado en tiempo real"
+                    : activeLog.status === "no_contesta"
+                      ? "Sin respuesta / buzón detectado · Protocolo activo"
+                      : "Llamada cerrada · Registro actualizado"}
                 </span>
               </div>
               {activeLog.status !== "completada" && (

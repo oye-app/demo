@@ -308,3 +308,254 @@ export async function initiateSeniorOutboundCall(params: {
 
   throw new OutboundCallError("No se pudo conectar con el servicio de telefonía", 502);
 }
+
+const ACTIVE_CALL_STATUSES = new Set(["llamando", "urgencia_en_curso", "analizando"]);
+const FALLBACK_RECOVERABLE_STATUSES = ["llamando", "analizando"] as const;
+const SAFE_CONVERSATION_ID_RE = /^[A-Za-z0-9_-]{4,120}$/;
+
+function resolveHttpsSupabaseUrl(): string | null {
+  const raw = (
+    process.env["SUPABASE_URL"] ||
+    process.env["VITE_SUPABASE_URL"] ||
+    "https://lkbplpptjkajtyvcdier.supabase.co"
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reconciles a stuck or finished outbound call against ElevenLabs + analyze-call so the UI
+ * transitions cleanly to completada/no_contesta/error even when external webhooks drop or delay.
+ */
+export async function reconcileSeniorCall(params: {
+  dataClient: SupabaseClient<Database>;
+  seniorId: string;
+  actorUserId?: string | null | undefined;
+  conversationId?: string | undefined;
+  accessToken?: string | undefined;
+  now?: Date;
+  fetchConversationFn?: (
+    conversationId: string,
+  ) => Promise<import("@/lib/elevenlabs.server").ElevenLabsConversationSnapshot | null>;
+  analyzeCallFn?: (payload: Record<string, unknown>) => Promise<{ ok: boolean; status?: string }>;
+}): Promise<{ updated: boolean; status: string | null }> {
+  const {
+    dataClient,
+    seniorId,
+    actorUserId = null,
+    conversationId,
+    accessToken,
+    now = new Date(),
+    fetchConversationFn,
+    analyzeCallFn,
+  } = params;
+
+  const [{ data: senior }, logQueryRes, demoMemberRes] = await Promise.all([
+    dataClient.from("seniors").select("id, name, phone, is_demo").eq("id", seniorId).maybeSingle(),
+    (() => {
+      const base = dataClient
+        .from("call_logs")
+        .select("id, conversation_id, status, created_at, is_simulated")
+        .eq("person_id", seniorId);
+      const filtered = conversationId ? base.eq("conversation_id", conversationId) : base;
+      return filtered.order("created_at", { ascending: false }).limit(1).maybeSingle();
+    })(),
+    actorUserId
+      ? dataClient.from("demo_members").select("user_id").eq("user_id", actorUserId).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+
+  const log = logQueryRes.data;
+  if (!senior || !log || !ACTIVE_CALL_STATUSES.has(log.status)) {
+    return { updated: false, status: log?.status ?? null };
+  }
+
+  if (
+    demoMemberRes.data ||
+    senior.is_demo ||
+    log.is_simulated ||
+    log.conversation_id?.startsWith("sim-")
+  ) {
+    return { updated: false, status: log.status };
+  }
+
+  const isEmergency = log.status === "urgencia_en_curso";
+  const recoverableStatuses = [...FALLBACK_RECOVERABLE_STATUSES];
+  const ageMs = now.getTime() - new Date(log.created_at).getTime();
+
+  if (!log.conversation_id || !SAFE_CONVERSATION_ID_RE.test(log.conversation_id)) {
+    if (isEmergency || ageMs < 3 * 60_000) {
+      return { updated: false, status: log.status };
+    }
+    const { data: upd, error } = await dataClient
+      .from("call_logs")
+      .update({
+        status: "error",
+        nivel_alerta: "AMARILLO",
+        activar_protocolo_voy_yo: true,
+        acepta_llamada: false,
+        motivo: "Llamada finalizada sin identificador de conversación válido.",
+      })
+      .eq("id", log.id)
+      .eq("person_id", seniorId)
+      .in("status", recoverableStatuses)
+      .select("status")
+      .maybeSingle();
+    return error || !upd
+      ? { updated: false, status: log.status }
+      : { updated: true, status: upd.status };
+  }
+
+  const fetchConv =
+    fetchConversationFn ?? (await import("@/lib/elevenlabs.server")).getElevenLabsConversation;
+  const elConv = await fetchConv(log.conversation_id);
+
+  if (!elConv) {
+    if (isEmergency || ageMs < 20 * 60_000) {
+      return { updated: false, status: log.status };
+    }
+    const { data: upd, error } = await dataClient
+      .from("call_logs")
+      .update({
+        status: "no_contesta",
+        nivel_alerta: "AMARILLO",
+        activar_protocolo_voy_yo: true,
+        acepta_llamada: false,
+        motivo: "Sin respuesta tras superar el tiempo máximo de espera.",
+      })
+      .eq("id", log.id)
+      .eq("person_id", seniorId)
+      .in("status", recoverableStatuses)
+      .select("status")
+      .maybeSingle();
+    return error || !upd
+      ? { updated: false, status: log.status }
+      : { updated: true, status: upd.status };
+  }
+
+  if (elConv.status !== "not_found") {
+    if (elConv.personId && elConv.personId !== senior.id) {
+      console.warn(
+        `[reconcile] Rejected cross-senior conversation_id=${log.conversation_id} ownership mismatch`,
+      );
+      return { updated: false, status: log.status };
+    }
+    if (!elConv.personId) {
+      const seniorE164 = normalizePhoneToE164(senior.phone || "");
+      const elE164 = elConv.externalNumber ? normalizePhoneToE164(elConv.externalNumber) : null;
+      if (!seniorE164 || !elE164 || elE164 !== seniorE164) {
+        console.warn(
+          `[reconcile] Rejected unattributed conversation_id=${log.conversation_id} phone mismatch`,
+        );
+        return { updated: false, status: log.status };
+      }
+    }
+  }
+
+  const stillInFlight = ["initiated", "in-progress", "processing"].includes(elConv.status);
+  if (stillInFlight && ageMs < 20 * 60_000) {
+    return { updated: false, status: log.status };
+  }
+
+  if (elConv.status === "not_found" && ageMs < 30_000) {
+    return { updated: false, status: log.status };
+  }
+
+  if (elConv.transcript.length > 0) {
+    const analyzePayload = {
+      person_id: senior.id,
+      name: senior.name,
+      phone: senior.phone || "",
+      conversation_id: log.conversation_id,
+      duration_sec: elConv.durationSec || 1,
+      transcript: elConv.transcript,
+      is_simulated: false,
+      skip_db_write: false,
+    };
+
+    if (analyzeCallFn) {
+      try {
+        await analyzeCallFn(analyzePayload);
+      } catch {
+        // Ignore transient analyzer failure; check refreshed row below without downgrading transcript calls.
+      }
+    } else {
+      const supabaseUrl = resolveHttpsSupabaseUrl();
+      if (supabaseUrl) {
+        const cleanAccess = accessToken?.trim() || "";
+        const rawService = process.env["SUPABASE_SERVICE_ROLE_KEY"]?.trim() || "";
+        const bearer =
+          cleanAccess.split(".").length === 3
+            ? cleanAccess
+            : rawService.split(".").length === 3
+              ? rawService
+              : "";
+        const webhookSecret = process.env["CALL_LOGS_WEBHOOK_SECRET"]?.trim() || "";
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (bearer) headers["Authorization"] = `Bearer ${bearer}`;
+        if (webhookSecret) headers["x-webhook-secret"] = webhookSecret;
+
+        if (bearer || webhookSecret) {
+          await fetch(`${supabaseUrl}/functions/v1/analyze-call`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(analyzePayload),
+            redirect: "error",
+            signal: AbortSignal.timeout(20000),
+          }).catch(() => null);
+        }
+      }
+    }
+
+    const { data: refreshed } = await dataClient
+      .from("call_logs")
+      .select("status")
+      .eq("id", log.id)
+      .eq("person_id", seniorId)
+      .maybeSingle();
+
+    if (refreshed?.status && !ACTIVE_CALL_STATUSES.has(refreshed.status)) {
+      return { updated: true, status: refreshed.status };
+    }
+    // Never overwrite a non-empty transcript as no_contesta when analyze-call is temporarily unreachable.
+    return { updated: false, status: refreshed?.status ?? log.status };
+  }
+
+  // Never downgrade an active ROJO emergency to AMARILLO/no_contesta when transcript is empty.
+  if (isEmergency) {
+    return { updated: false, status: log.status };
+  }
+
+  const motivo =
+    elConv.status === "failed" || elConv.status === "not_found"
+      ? "Llamada rechazada o no atendida antes de conectar."
+      : elConv.terminationReason?.toLowerCase().includes("voicemail")
+        ? "Contestador automático o buzón de voz detectado."
+        : "Llamada finalizada sin conversación válida.";
+
+  const { data: upd, error: updErr } = await dataClient
+    .from("call_logs")
+    .update({
+      status: "no_contesta",
+      nivel_alerta: "AMARILLO",
+      duracion_seg: elConv.durationSec > 0 ? elConv.durationSec : null,
+      activar_protocolo_voy_yo: true,
+      acepta_llamada: false,
+      motivo,
+    })
+    .eq("id", log.id)
+    .eq("person_id", seniorId)
+    .in("status", recoverableStatuses)
+    .select("status")
+    .maybeSingle();
+
+  return updErr || !upd
+    ? { updated: false, status: log.status }
+    : { updated: true, status: upd.status };
+}
