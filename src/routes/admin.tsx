@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
@@ -93,6 +93,7 @@ async function resolveTenantOrgId(): Promise<string> {
 
 function Admin() {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { isDesktop } = useDeviceMode();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [adminCheck, setAdminCheck] = useState<{ userId: string; isAdmin: boolean } | null>(null);
@@ -132,6 +133,7 @@ function Admin() {
     await qc.cancelQueries();
     qc.clear();
     await supabase.auth.signOut();
+    await navigate({ to: "/bienvenida", search: { paso: "acceso" }, replace: true });
   }
 
   const checkingAdmin = Boolean(session && adminCheck?.userId !== session.user.id);

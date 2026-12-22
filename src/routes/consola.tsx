@@ -442,6 +442,7 @@ function ConsoleWorkspace({
   onDemoOng: () => void;
 }) {
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { isMobile } = useDeviceMode();
   const { data: isOperator, isPending: checkingAccess } = useIsConsoleOperator();
   const {
@@ -516,6 +517,7 @@ function ConsoleWorkspace({
     await supabase.auth.signOut();
     await qc.invalidateQueries();
     toast.success("Sesión cerrada");
+    await navigate({ to: "/bienvenida", search: { paso: "acceso" }, replace: true });
   }
 
   if (checkingAccess) {
