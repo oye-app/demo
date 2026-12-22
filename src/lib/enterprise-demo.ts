@@ -58,12 +58,13 @@ export const ENTERPRISE_PRESETS: EnterprisePreset[] = [
     eeaSharePct: 95,
     greenFilterRatePct: 85,
     baselineKey: "telecare_es",
-    summary: "Piloto municipal sin hardware con derivación a red vecinal y prescripción social de barrio.",
+    summary:
+      "Piloto municipal sin hardware con derivación a red vecinal y prescripción social de barrio.",
   },
   {
     id: "teleasistencia",
     label: "Operador Teleasistencia",
-    sector: "B2B Telecare · Tunstall / Atenzia",
+    sector: "Sector Teleasistencia B2B",
     seniors: 2500,
     eeaSharePct: 90,
     greenFilterRatePct: 86,
@@ -73,22 +74,24 @@ export const ENTERPRISE_PRESETS: EnterprisePreset[] = [
   {
     id: "aseguradora",
     label: "Aseguradora Salud Senior",
-    sector: "Seguros · Sanitas / Mapfre / DKV",
+    sector: "Seguros · Salud Senior y Dependencia",
     seniors: 10000,
     eeaSharePct: 85,
     greenFilterRatePct: 85,
     baselineKey: "sensi_audio",
-    summary: "Detección precoz UCLA-3, GDS-5 y adherencia con exportación HL7 FHIR R4 y webhook HMAC.",
+    summary:
+      "Detección precoz UCLA-3, GDS-5 y adherencia con exportación HL7 FHIR R4 y webhook HMAC.",
   },
   {
     id: "ong",
     label: "Red Nacional ONG",
-    sector: "Tercer Sector · SoledadES / Fundaciones",
+    sector: "Tercer Sector · Fundaciones e Impacto Social",
     seniors: 25000,
     eeaSharePct: 82,
     greenFilterRatePct: 84,
     baselineKey: "manual_callcenter",
-    summary: "Escala nacional SIP/VoIP optimizada liberando miles de horas de trabajo social al mes.",
+    summary:
+      "Escala nacional SIP/VoIP optimizada liberando miles de horas de trabajo social al mes.",
   },
 ];
 
@@ -138,8 +141,10 @@ export function simulateEnterpriseCohort(input: CohortSimulationInput): CohortSi
   const baseline = BASELINE_BENCHMARKS[input.baselineKey];
 
   const baseEcon = computeCohortUnitEconomics(null, seniors);
-  const perSeniorOptB = baseEcon.seniors > 0 ? baseEcon.optimizedMonthlyCostMidEur / baseEcon.seniors : 8.5;
-  const perSeniorOptC = baseEcon.seniors > 0 ? baseEcon.scaleMonthlyCostMidEur / baseEcon.seniors : 4.55;
+  const perSeniorOptB =
+    baseEcon.seniors > 0 ? baseEcon.optimizedMonthlyCostMidEur / baseEcon.seniors : 8.5;
+  const perSeniorOptC =
+    baseEcon.seniors > 0 ? baseEcon.scaleMonthlyCostMidEur / baseEcon.seniors : 4.55;
 
   // Volume fleets >= 2,500 unlock direct SIP trunking tier (Opt C); international calls add a modest telecom delta
   const usesScaleTier = seniors >= 2500;
@@ -154,7 +159,8 @@ export function simulateEnterpriseCohort(input: CohortSimulationInput): CohortSi
   const annualSavingsEur = Math.round(monthlySavingsEur * 12 * 100) / 100;
   const savingsPct =
     monthlyBaselineCostEur > 0
-      ? Math.round(((monthlyBaselineCostEur - monthlyOyeCostEur) / monthlyBaselineCostEur) * 1000) / 10
+      ? Math.round(((monthlyBaselineCostEur - monthlyOyeCostEur) / monthlyBaselineCostEur) * 1000) /
+        10
       : 0;
 
   const dailyCallsTotal = seniors;
@@ -406,7 +412,7 @@ export function buildEnterpriseSampleFhirBundle() {
 export function buildEnterpriseProposalMarkdown(
   sim: CohortSimulationResult,
   presetLabel = "Cohorte personalizada",
-  organizationName = "Entidad Evaluadora"
+  organizationName = "Entidad Evaluadora",
 ): string {
   return [
     `# Propuesta Técnica y Económica de Piloto OYE (30 días)`,

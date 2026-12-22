@@ -25,7 +25,7 @@ export function DeviceModeBadge({ compact = false }: { compact?: boolean }) {
           <Smartphone className="size-4 text-primary" aria-hidden="true" />
         )}
         <span>{isDesktop ? "Desktop" : "Móvil"}</span>
-        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-extrabold text-primary">
+        <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[11px] font-extrabold text-secondary-foreground">
           {isAuto ? "Auto" : "Manual"}
         </span>
       </button>
@@ -47,7 +47,7 @@ export function DeviceModeBadge({ compact = false }: { compact?: boolean }) {
           )}
           {isDesktop ? "Vista Escritorio" : "Vista Móvil"}
         </span>
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary">
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-secondary-foreground">
           <Sparkles className="size-3.5" aria-hidden="true" />
           {isAuto
             ? `Auto (${detectedMode === "desktop" ? "PC" : "Móvil"})`

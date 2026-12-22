@@ -12,24 +12,29 @@ export const B2B_MODE_OPTIONS: {
     id: "aseguradora",
     shortLabel: "Aseguradora",
     label: "Vista Aseguradora Salud",
-    clients: "Sanitas · DKV · Santalucía · Mapfre",
+    clients: "Salud sénior y prevención",
   },
   {
     id: "teleasistencia",
     shortLabel: "Teleasistencia",
     label: "Vista Teleasistencia",
-    clients: "Tunstall Televida · ILUNION · Atenzia",
+    clients: "Operadores de atención domiciliaria",
   },
   {
     id: "fundacion",
     shortLabel: "Fundación",
     label: "Vista Fundación & Impacto",
-    clients: "SoledadES · Fundación ONCE · Mutua · la Caixa",
+    clients: "Tercer sector e impacto social",
   },
 ];
 
 const STORAGE_KEY = "oye-b2b-meeting-mode";
-const VALID_MODES = new Set<B2BClientMode>(["standard", "aseguradora", "teleasistencia", "fundacion"]);
+const VALID_MODES = new Set<B2BClientMode>([
+  "standard",
+  "aseguradora",
+  "teleasistencia",
+  "fundacion",
+]);
 
 let currentMode: B2BClientMode = "standard";
 const listeners = new Set<() => void>();

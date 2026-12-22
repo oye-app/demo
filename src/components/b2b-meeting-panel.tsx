@@ -28,24 +28,24 @@ export function B2BModeSelector() {
   return (
     <section
       aria-label="Selector de vista comercial B2B"
-      className="rounded-2xl border border-primary/25 bg-primary/5 p-2.5 space-y-2"
+      className="rounded-2xl border border-primary/25 bg-primary/5 p-3 space-y-2.5"
     >
-      <div className="flex items-center justify-between gap-2 px-1">
-        <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-secondary-foreground">
           <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
-          Modo Reunión B2B · {activeMeta?.clients}
+          <span className="truncate">{activeMeta?.label ?? "Vista comercial"}</span>
         </span>
         <button
           type="button"
           onClick={() => setMode("standard")}
           aria-label="Cerrar modo B2B"
-          className="inline-flex min-h-9 items-center gap-1 rounded-full bg-background/90 px-3 py-1 text-xs font-bold text-foreground/85 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border bg-background px-3 py-1 text-xs font-bold text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <X className="size-3.5" aria-hidden="true" />
           Estándar
         </button>
       </div>
-      <div className="grid grid-cols-3 gap-1.5">
+      <div className="grid grid-cols-1 gap-1.5">
         {B2B_MODE_OPTIONS.map((opt) => {
           const selected = mode === opt.id;
           return (
@@ -54,10 +54,10 @@ export function B2BModeSelector() {
               type="button"
               aria-pressed={selected}
               onClick={() => setMode(opt.id as B2BClientMode)}
-              className={`min-h-10 rounded-xl px-2 py-1.5 text-center text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              className={`min-h-10 w-full rounded-xl px-3 py-2 text-left text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selected
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "bg-background/85 text-foreground hover:bg-background"
+                  : "border bg-background text-foreground hover:bg-secondary"
               }`}
             >
               {opt.shortLabel}
@@ -119,12 +119,12 @@ function B2BExecutivePanelView({
   if (mode === "aseguradora") {
     return (
       <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3.5 space-y-2.5 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 font-extrabold text-primary">
-            <ShieldCheck className="size-4" />
-            Enfoque Aseguradora Salud (Sanitas · DKV · Mapfre)
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 font-extrabold text-secondary-foreground">
+            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
+            Enfoque Aseguradora Salud
           </span>
-          <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-primary">
+          <span className="rounded-full bg-background px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground">
             Prevención clínica
           </span>
         </div>
@@ -172,12 +172,12 @@ function B2BExecutivePanelView({
   if (mode === "teleasistencia") {
     return (
       <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3.5 space-y-2.5 text-xs">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-1.5 font-extrabold text-primary">
-            <PhoneCall className="size-4" />
-            Enfoque Teleasistencia (Tunstall · ILUNION · Atenzia)
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 font-extrabold text-secondary-foreground">
+            <PhoneCall className="size-4 shrink-0" aria-hidden="true" />
+            Enfoque Teleasistencia
           </span>
-          <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-primary">
+          <span className="rounded-full bg-background px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground">
             Ref. piloto 0,46 €/día
           </span>
         </div>
@@ -211,16 +211,16 @@ function B2BExecutivePanelView({
 
   return (
     <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3.5 space-y-2.5 text-xs">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 font-extrabold text-primary">
-          <HeartHandshake className="size-4" />
-          Enfoque Fundación & Impacto (SoledadES · ONCE · la Caixa)
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 font-extrabold text-secondary-foreground">
+          <HeartHandshake className="size-4 shrink-0" aria-hidden="true" />
+          Enfoque Fundación & Impacto
         </span>
-        <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-primary">
+        <span className="rounded-full bg-background px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground">
           Escalas validadas
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <div className="rounded-xl bg-background/85 p-2.5">
           <span className="block text-[10px] font-semibold text-muted-foreground">
             Soledad UCLA-3

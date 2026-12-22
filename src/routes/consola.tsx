@@ -44,7 +44,6 @@ import { OyeLogo } from "@/components/oye";
 import { PersonAvatar } from "@/components/person-avatar";
 import { SituationReportCard } from "@/components/situation-report";
 import { FamilyWeeklyDigest } from "@/components/family-weekly-digest";
-import { B2BModeSelector } from "@/components/b2b-meeting-panel";
 import { DispatchPanel } from "@/components/console/dispatch-panel";
 import { BatchImportModal } from "@/components/console/batch-import-modal";
 import { AnalyticsPanel } from "@/components/console/analytics-panel";
@@ -845,10 +844,6 @@ function ConsoleWorkspace({
                 <span className="font-bold tabular-nums">{counts.paused}</span>
               </div>
             </div>
-          </div>
-
-          <div className="hidden lg:block">
-            <B2BModeSelector />
           </div>
         </aside>
 

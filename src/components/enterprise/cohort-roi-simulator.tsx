@@ -335,7 +335,7 @@ export function CohortRoiSimulator() {
               type="text"
               value={orgName}
               onChange={(e) => setOrgName(e.target.value)}
-              placeholder="Ej. Ayuntamiento de Chamberí / Sanitas"
+              placeholder="Ej. Ayuntamiento / Aseguradora / Fundación"
               className="h-10 w-full rounded-xl border bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
