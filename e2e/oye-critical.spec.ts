@@ -102,14 +102,13 @@ test.describe("OYE Real Chrome E2E · Layout, A11y & Role Journeys", () => {
     const res = await page.goto("/empresas", { waitUntil: "load" });
     expect(res?.status(), "Unexpected HTTP status on /empresas").toBeLessThan(400);
     await expect(
-      page.getByRole("heading", { name: /Acompañamiento clínico diario/i }),
+      page.getByRole("heading", { name: /La IA llama cada día\. El humano acude/i }),
     ).toBeVisible();
+    await expect(page.getByText(/Consumo real medido en producción/i)).toBeVisible();
 
     await page.getByRole("button", { name: /Ayuntamiento \/ Distrito/i }).click();
-    await expect(page.getByLabel(/Número de mayores en seguimiento/i)).toHaveValue("250");
-    await expect(
-      page.getByLabel(/Porcentaje de líneas España y Espacio Económico Europeo/i),
-    ).toHaveValue("95");
+    await expect(page.getByLabel(/Mayores en seguimiento diario/i)).toHaveValue("250");
+    await expect(page.getByLabel(/Líneas en España \/ EEE/i)).toHaveValue("95");
 
     await page.getByRole("button", { name: /Entrante 24\/7/i }).click();
     await expect(page.getByText(/Contrato Entrante 24\/7/i)).toBeVisible();
