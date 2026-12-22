@@ -154,47 +154,52 @@ export function EnterprisePortal() {
       <section className="relative overflow-hidden rounded-3xl border bg-card p-5 shadow-sm sm:p-8 lg:p-10">
         <div className="grid gap-6 lg:grid-cols-[1.25fr_420px] lg:items-center lg:gap-8">
           <div className="min-w-0 space-y-5">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-secondary-foreground">
               <Building2 className="size-3.5" aria-hidden="true" />
               OYE Enterprise · 0 € Hardware · Compatible Fijo Analógico
             </span>
 
             <h1 className="text-3xl font-black tracking-tight text-balance text-foreground sm:text-4xl lg:text-[42px] lg:leading-[1.12]">
-              Acompañamiento clínico diario por voz IA y despacho vecinal verificable para toda tu
-              cohorte senior
+              La IA llama cada día. El humano acude cuando hace falta.
             </h1>
 
             <p className="max-w-2xl text-sm leading-relaxed text-pretty text-muted-foreground sm:text-base">
-              OYE llama cada día desde voz telefónica natural —sin tablets ni micrófonos en el
-              dormitorio—, filtra en verde las llamadas estables, extrae biomarcadores vocales
-              longitudinales y eleva solo los casos preventivos o críticos a la Torre de Control
-              SLA.
+              Acompañamiento preventivo diario por voz telefónica natural —sin apps, tablets ni
+              micrófonos en casa—, triaje clínico con citas literales verificadas y escalado
+              priorizado a tu equipo o red vecinal.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Link
-                to="/consola"
+              <a
+                href="#piloto-30d"
                 className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Sparkles className="size-4" aria-hidden="true" />
-                Abrir Consola Operativa en Vivo
+                <PhoneCall className="size-4" aria-hidden="true" />
+                Ver Piloto 30 días (690 €)
                 <ArrowRight className="size-4" aria-hidden="true" />
+              </a>
+              <Link
+                to="/consola"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl border bg-background px-5 py-3 text-sm font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Sparkles className="size-4 text-primary" aria-hidden="true" />
+                Abrir Consola Operativa
               </Link>
               <a
                 href="#sandbox-clinico"
-                className="inline-flex min-h-12 items-center gap-2 rounded-2xl border bg-background px-5 py-3 text-sm font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-12 items-center gap-2 rounded-2xl border bg-background px-4 py-3 text-sm font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Activity className="size-4 text-primary" aria-hidden="true" />
-                Probar Sandbox Clínico GPT-4o
+                Sandbox GPT-4o
               </a>
             </div>
           </div>
 
           {/* Technical Verification Quick Card */}
           <aside className="min-w-0 rounded-2xl border border-primary/20 bg-secondary/35 p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-primary">
-                Ficha Técnica Verificada
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-secondary-foreground">
+                Ficha Técnica & Telemetría
               </span>
               <span className="rounded-full border bg-card px-2.5 py-0.5 text-[11px] font-bold text-foreground">
                 Arquitectura Activa
@@ -210,9 +215,19 @@ export function EnterprisePortal() {
               </div>
               <div className="rounded-xl border bg-card p-3">
                 <dt className="text-[11px] font-semibold text-muted-foreground">
-                  Escalado urgente
+                  Media llamada real
                 </dt>
-                <dd className="mt-0.5 text-lg font-black tabular-nums text-primary">&lt; 300 ms</dd>
+                <dd className="mt-0.5 text-lg font-black tabular-nums text-secondary-foreground">
+                  103 s
+                </dd>
+              </div>
+              <div className="rounded-xl border bg-card p-3">
+                <dt className="text-[11px] font-semibold text-muted-foreground">
+                  Escalado (diseño)
+                </dt>
+                <dd className="mt-0.5 text-lg font-black tabular-nums text-foreground">
+                  &lt; 300 ms
+                </dd>
               </div>
               <div className="rounded-xl border bg-card p-3">
                 <dt className="text-[11px] font-semibold text-muted-foreground">
@@ -220,18 +235,12 @@ export function EnterprisePortal() {
                 </dt>
                 <dd className="mt-0.5 text-lg font-black tabular-nums text-foreground">22–08 h</dd>
               </div>
-              <div className="rounded-xl border bg-card p-3">
-                <dt className="text-[11px] font-semibold text-muted-foreground">
-                  Estándar clínico
-                </dt>
-                <dd className="mt-0.5 text-lg font-black text-foreground">FHIR R4</dd>
-              </div>
             </dl>
 
-            <p className="text-xs leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-muted-foreground text-pretty">
               Acceso evaluador inmediato en <strong className="text-foreground">/consola</strong>{" "}
-              como <em>Coordinación ONG (Ana Torres)</em> para auditar triaje SLA, despacho y FHIR
-              R4.
+              para auditar triaje SLA, despacho y exportación{" "}
+              <strong className="text-foreground">HL7 FHIR R4</strong>.
             </p>
           </aside>
         </div>
@@ -275,7 +284,7 @@ export function EnterprisePortal() {
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 space-y-1 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-[11px] font-extrabold text-indigo-800">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 border border-primary/20 px-3 py-1 text-[11px] font-extrabold text-secondary-foreground">
               <ShieldAlert className="size-3.5" aria-hidden="true" />
               Auditoría Técnica Directa sin Registro
             </span>
@@ -285,14 +294,14 @@ export function EnterprisePortal() {
             >
               Prueba el motor clínico GPT-4o en vivo e inspecciona nuestro Bundle HL7 FHIR R4
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground text-pretty">
               Edita cualquier transcripción o usa los casos de negación clínica y deterioro oculto
               para comprobar en tiempo real la extracción de biomarcadores y citas verificadas.
             </p>
           </div>
           <Link
             to="/consola"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/8 px-3.5 py-2 text-xs font-extrabold text-primary hover:bg-primary/15"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2 text-xs font-extrabold text-secondary-foreground transition-colors hover:bg-primary/15"
           >
             Abrir Consola Completa →
           </Link>
@@ -330,6 +339,7 @@ export function EnterprisePortal() {
                 HMAC.
               </p>
               <pre
+                role="region"
                 tabIndex={0}
                 aria-label="Ejemplo JSON de Bundle HL7 FHIR R4"
                 className="max-h-72 max-w-full overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -366,7 +376,7 @@ export function EnterprisePortal() {
         className="rounded-3xl border bg-card p-4 sm:p-6 shadow-sm space-y-4"
       >
         <div className="space-y-1 max-w-3xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold text-primary">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold text-secondary-foreground">
             Comparativa de Mercado 2026
           </span>
           <h2
@@ -375,7 +385,7 @@ export function EnterprisePortal() {
           >
             Por qué OYE supera a teleasistencia clásica, wearables, tablets y monitorización pasiva
           </h2>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground text-pretty">
             Combinación única: accesibilidad telefónica 100% universal (0 € hardware), IA
             conversacional auditable con biomarcadores, escalado urgente en milisegundos y cierre
             humano vecinal con SLA.
@@ -390,8 +400,8 @@ export function EnterprisePortal() {
               className="rounded-2xl border bg-background p-3.5 space-y-2"
             >
               <h3 className="text-xs font-extrabold text-foreground">{row.criterion}</h3>
-              <div className="rounded-xl bg-primary/8 border border-primary/20 px-3 py-2 text-xs font-extrabold text-primary">
-                <span className="block text-[10px] uppercase tracking-wider text-primary/80">
+              <div className="rounded-xl bg-primary/8 border border-primary/20 px-3 py-2 text-xs font-extrabold text-secondary-foreground">
+                <span className="block text-[11px] uppercase tracking-wider text-secondary-foreground">
                   OYE Platform
                 </span>
                 {row.oye}
@@ -429,15 +439,33 @@ export function EnterprisePortal() {
           <table className="w-full min-w-[820px] border-collapse text-left text-xs">
             <thead>
               <tr className="border-b bg-secondary/45">
-                <th className="sticky left-0 z-10 bg-secondary/95 p-3.5 font-extrabold text-foreground backdrop-blur">
+                <th
+                  scope="col"
+                  className="sticky left-0 z-10 bg-secondary/95 p-3.5 font-extrabold text-foreground backdrop-blur"
+                >
                   Criterio Crítico B2B
                 </th>
-                <th className="bg-primary/10 p-3.5 font-black text-primary">OYE Platform</th>
-                <th className="p-3.5 font-bold text-muted-foreground">Tucuvi</th>
-                <th className="p-3.5 font-bold text-muted-foreground">ElliQ</th>
-                <th className="p-3.5 font-bold text-muted-foreground">Sensi.ai</th>
-                <th className="p-3.5 font-bold text-muted-foreground">Durcal</th>
-                <th className="p-3.5 font-bold text-muted-foreground">Telecross</th>
+                <th
+                  scope="col"
+                  className="bg-primary/10 p-3.5 font-black text-secondary-foreground"
+                >
+                  OYE Platform
+                </th>
+                <th scope="col" className="p-3.5 font-bold text-muted-foreground">
+                  Tucuvi
+                </th>
+                <th scope="col" className="p-3.5 font-bold text-muted-foreground">
+                  ElliQ
+                </th>
+                <th scope="col" className="p-3.5 font-bold text-muted-foreground">
+                  Sensi.ai
+                </th>
+                <th scope="col" className="p-3.5 font-bold text-muted-foreground">
+                  Durcal
+                </th>
+                <th scope="col" className="p-3.5 font-bold text-muted-foreground">
+                  Telecross
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -446,7 +474,9 @@ export function EnterprisePortal() {
                   <td className="sticky left-0 z-10 bg-card p-3.5 font-bold text-foreground">
                     {row.criterion}
                   </td>
-                  <td className="bg-primary/6 p-3.5 font-extrabold text-primary">{row.oye}</td>
+                  <td className="bg-primary/6 p-3.5 font-extrabold text-secondary-foreground">
+                    {row.oye}
+                  </td>
                   <td className="p-3.5 text-muted-foreground">{row.tucuvi}</td>
                   <td className="p-3.5 text-muted-foreground">{row.elliq}</td>
                   <td className="p-3.5 text-muted-foreground">{row.sensi}</td>
@@ -467,7 +497,7 @@ export function EnterprisePortal() {
       >
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5 max-w-3xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold text-primary">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold text-secondary-foreground">
               <ShieldCheck className="size-3.5" aria-hidden="true" />
               Trust Center & Cumplimiento Normativo
             </span>
@@ -477,24 +507,11 @@ export function EnterprisePortal() {
             >
               Salvaguardas RGPD, transparencia EU AI Act y residencia de datos en la UE
             </h2>
-            <p className="text-xs leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-pretty text-muted-foreground">
               Controles jurídicos, clínicos y de seguridad de la información verificables
               directamente para equipos de Protección de Datos (DPO), CISO, contratación pública y
               auditoría asistencial.
             </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 print:hidden">
-            <a
-              href="/api/health"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-extrabold text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            >
-              <Activity className="size-3.5" aria-hidden="true" />
-              Comprobar /api/health
-              <ExternalLink className="size-3" aria-hidden="true" />
-            </a>
           </div>
         </div>
 
@@ -528,14 +545,14 @@ export function EnterprisePortal() {
           <div className="flex flex-wrap items-center gap-2.5 font-bold">
             <Link
               to="/privacidad"
-              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <FileText className="size-3.5 text-primary" aria-hidden="true" />
               Privacidad y RGPD (/privacidad)
             </Link>
             <Link
               to="/terminos"
-              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <Scale className="size-3.5 text-primary" aria-hidden="true" />
               Términos y Marco MDR (/terminos)
@@ -544,7 +561,7 @@ export function EnterprisePortal() {
               href="/api/health"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3 py-1.5 text-primary transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-900 transition-colors hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
               <Activity className="size-3.5" aria-hidden="true" />
               Endpoint /api/health
@@ -576,11 +593,80 @@ export function EnterprisePortal() {
 
           <Link
             to="/consola"
-            className="inline-flex items-center gap-2 rounded-2xl bg-foreground px-5 py-3 text-xs font-extrabold text-background hover:opacity-90"
+            className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-foreground px-5 py-3 text-xs font-extrabold text-background transition-opacity hover:opacity-90"
           >
             Evaluar Consola Desktop ahora
             <ArrowRight className="size-4" aria-hidden="true" />
           </Link>
+        </div>
+
+        {/* Pilot Commercial Offer Cards aligned with Video-First Sales Plan */}
+        <div className="grid gap-3 md:grid-cols-3">
+          <article className="flex flex-col justify-between rounded-2xl border bg-secondary/25 p-4 space-y-3">
+            <div className="space-y-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-secondary-foreground">
+                Día 0 · En tu móvil
+              </span>
+              <h3 className="text-lg font-black tabular-nums text-foreground">
+                0 € <span className="text-xs font-bold text-muted-foreground">· 90 segundos</span>
+              </h3>
+              <p className="text-xs text-muted-foreground text-pretty">
+                Recibe una llamada real de OYE sin Zoom ni presentaciones y comprueba el informe
+                clínico generado al colgar.
+              </p>
+            </div>
+            <a
+              href="mailto:hola@oye.app?subject=Prueba%20de%20llamada%20OYE%20(90%20s)"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Solicitar llamada de prueba
+            </a>
+          </article>
+          <article className="flex flex-col justify-between rounded-2xl border-2 border-primary bg-primary/5 p-4 space-y-3">
+            <div className="space-y-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-secondary-foreground">
+                Piloto Cerrado · 30 días
+              </span>
+              <h3 className="text-lg font-black tabular-nums text-foreground">
+                690 €{" "}
+                <span className="text-xs font-bold text-muted-foreground">
+                  · 20 mayores (pago único)
+                </span>
+              </h3>
+              <p className="text-xs text-muted-foreground text-pretty">
+                Hasta 600 llamadas al mes (20/día × 30 días) con IA + telefonía, carga CSV + RGPD,
+                alertas SLA e informe final exportable (FHIR R4 / CSV). Acreditable al contrato
+                anual.
+              </p>
+            </div>
+            <a
+              href="mailto:hola@oye.app?subject=Piloto%20OYE%2030%20d%C3%ADas%20(20%20mayores%20-%20690%20%E2%82%AC)"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl bg-primary px-3 py-2 text-xs font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Activar piloto de 690 €
+            </a>
+          </article>
+          <article className="flex flex-col justify-between rounded-2xl border bg-secondary/25 p-4 space-y-3">
+            <div className="space-y-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-secondary-foreground">
+                Piloto Ampliado · 30 días
+              </span>
+              <h3 className="text-lg font-black tabular-nums text-foreground">
+                990 €{" "}
+                <span className="text-xs font-bold text-muted-foreground">· hasta 30 mayores</span>
+              </h3>
+              <p className="text-xs text-muted-foreground text-pretty">
+                Cohorte extendida para residencias, SAD y distritos. Incluye activación de
+                numeración local española +34 al inicio del piloto comercial.
+              </p>
+            </div>
+            <a
+              href="mailto:hola@oye.app?subject=Piloto%20OYE%20Ampliado%20(30%20mayores%20-%20990%20%E2%82%AC)"
+              className="inline-flex min-h-10 items-center justify-center rounded-xl border bg-card px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Solicitar piloto ampliado
+            </a>
+          </article>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -590,7 +676,7 @@ export function EnterprisePortal() {
               className="min-w-0 rounded-2xl border bg-background p-4 space-y-3"
             >
               <div>
-                <span className="text-[11px] font-extrabold uppercase tracking-wider text-primary">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-secondary-foreground">
                   {phase.week}
                 </span>
                 <h3 className="mt-0.5 text-sm font-black text-foreground">{phase.title}</h3>

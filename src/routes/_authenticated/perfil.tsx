@@ -86,7 +86,7 @@ function ProfilePage() {
 
   const navBlock = (
     <div className="space-y-4">
-      <nav className="divide-y rounded-3xl bg-card shadow-card">
+      <nav aria-label="Opciones de perfil" className="divide-y rounded-3xl bg-card shadow-card">
         <Link
           to="/bienvenida"
           search={{ paso: "perfil" }}

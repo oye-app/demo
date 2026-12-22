@@ -91,7 +91,7 @@ export function AutoCall({
           aria-label="Llamada automática"
           disabled={busy || loadError || !name.trim()}
           onClick={() => save({ active: !on })}
-          className={`relative h-10 w-16 shrink-0 cursor-pointer rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-primary" : "bg-muted"}`}
+          className={`relative h-10 w-16 shrink-0 cursor-pointer rounded-full border transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${on ? "border-primary bg-primary" : "border-muted-foreground bg-slate-300"}`}
         >
           <span
             className={`absolute top-1.5 size-7 rounded-full bg-card shadow transition-[left] duration-200 ease-out ${on ? "left-7.5" : "left-1.5"}`}

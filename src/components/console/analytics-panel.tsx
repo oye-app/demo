@@ -146,9 +146,9 @@ export function AnalyticsPanel({
 
         <div className="rounded-2xl border bg-card p-4 shadow-sm">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-            <Clock className="size-4 text-warning" /> SLA Respuesta & Deterioro
+            <Clock className="size-4 text-amber-700" aria-hidden="true" /> SLA Respuesta & Deterioro
           </span>
-          <p className="mt-2 text-3xl font-black text-foreground">
+          <p className="mt-2 text-3xl font-black tabular-nums text-foreground">
             {summary?.avg_dispatch_min !== null && summary?.avg_dispatch_min !== undefined
               ? `${summary.avg_dispatch_min} min`
               : "—"}
@@ -188,20 +188,30 @@ export function AnalyticsPanel({
               <table className="w-full text-left text-xs">
                 <thead className="bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2">Barrio</th>
-                    <th className="px-3 py-2">Mayores</th>
-                    <th className="px-3 py-2">Con alerta</th>
-                    <th className="px-3 py-2">Voluntarios</th>
-                    <th className="px-3 py-2">Estado</th>
+                    <th scope="col" className="px-3 py-2">
+                      Barrio
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Mayores
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Con alerta
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Voluntarios
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Estado
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {coverage.map((c) => (
                     <tr key={c.neighborhood}>
                       <td className="px-3 py-2 font-bold">{c.neighborhood}</td>
-                      <td className="px-3 py-2">{c.seniorsCount}</td>
-                      <td className="px-3 py-2">{c.urgentCount}</td>
-                      <td className="px-3 py-2">{c.volunteersAvailable}</td>
+                      <td className="px-3 py-2 tabular-nums">{c.seniorsCount}</td>
+                      <td className="px-3 py-2 tabular-nums">{c.urgentCount}</td>
+                      <td className="px-3 py-2 tabular-nums">{c.volunteersAvailable}</td>
                       <td className="px-3 py-2">
                         {c.coverageGap ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-destructive/15 px-2 py-0.5 text-[11px] font-bold text-destructive">

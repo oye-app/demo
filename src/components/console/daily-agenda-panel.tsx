@@ -301,16 +301,33 @@ export function DailyAgendaPanel({
       </div>
 
       {/* Desktop tabular agenda */}
-      <div className="hidden overflow-x-auto rounded-3xl border bg-card shadow-sm md:block">
+      <div
+        role="region"
+        tabIndex={0}
+        aria-label="Agenda diaria de llamadas"
+        className="hidden overflow-x-auto rounded-3xl border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:block"
+      >
         <table className="w-full text-left text-xs">
           <thead className="border-b bg-secondary/70 text-[11px] font-bold uppercase text-muted-foreground">
             <tr>
-              <th className="px-4 py-3">Persona</th>
-              <th className="px-3 py-3">Barrio</th>
-              <th className="px-3 py-3">Hora prevista</th>
-              <th className="px-3 py-3">Estado del día</th>
-              <th className="px-3 py-3">Detalle</th>
-              <th className="px-4 py-3 text-right">Acciones</th>
+              <th scope="col" className="px-4 py-3">
+                Persona
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Barrio
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Hora prevista
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Estado del día
+              </th>
+              <th scope="col" className="px-3 py-3">
+                Detalle
+              </th>
+              <th scope="col" className="px-4 py-3 text-right">
+                Acciones
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y">

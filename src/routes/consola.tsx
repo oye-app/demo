@@ -521,19 +521,28 @@ function ConsoleWorkspace({
 
   if (checkingAccess) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background p-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-dvh items-center justify-center bg-background p-6 focus:outline-none"
+      >
+        <h1 className="sr-only">Consola de coordinación</h1>
         <p className="text-sm font-semibold text-muted-foreground">
           Verificando permisos de coordinación…
         </p>
-      </div>
+      </main>
     );
   }
 
   if (!isOperator) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-secondary/30 p-6">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex min-h-dvh items-center justify-center bg-secondary/30 p-6 focus:outline-none"
+      >
         <div className="max-w-md space-y-4 rounded-3xl border bg-card p-6 text-center shadow-card">
-          <Building2 className="mx-auto size-10 text-primary" />
+          <Building2 className="mx-auto size-10 text-primary" aria-hidden="true" />
           <h1 className="text-2xl font-black text-foreground">
             Consola reservada a coordinación ONG / B2B
           </h1>
@@ -568,7 +577,7 @@ function ConsoleWorkspace({
             </button>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -784,7 +793,7 @@ function ConsoleWorkspace({
                     <span
                       className={`rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${
                         active
-                          ? "bg-primary-foreground/20 text-primary-foreground"
+                          ? "bg-card text-secondary-foreground"
                           : "bg-secondary text-foreground"
                       }`}
                     >
@@ -810,8 +819,8 @@ function ConsoleWorkspace({
                 <span className="font-black tabular-nums">{counts.critical}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 font-semibold text-amber-800">
-                  <span className="size-2 rounded-full bg-amber-500" aria-hidden="true" />{" "}
+                <span className="flex items-center gap-1.5 font-semibold text-amber-900">
+                  <span className="size-2 rounded-full bg-amber-600" aria-hidden="true" />{" "}
                   Preventivos
                 </span>
                 <span className="font-black tabular-nums">{counts.preventive}</span>
@@ -1177,7 +1186,10 @@ function TriageCommandView({
         >
           <div className="border-b p-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground"
+              />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -1185,7 +1197,7 @@ function TriageCommandView({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar mayor, barrio, medicación…"
                 aria-label="Buscar en cola de triaje"
-                className="h-9 w-full rounded-xl border bg-background pr-16 pl-9 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="h-9 w-full rounded-xl border bg-background pr-16 pl-9 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <kbd className="pointer-events-none absolute top-2 right-2.5 hidden rounded border bg-secondary px-1.5 py-0.5 font-mono text-[11px] font-bold text-muted-foreground sm:inline-block">
                 / · J/K
@@ -1213,11 +1225,11 @@ function TriageCommandView({
                         : "Sin llamada hoy";
                 const badgeTone =
                   tier === "critical"
-                    ? "bg-destructive/15 text-destructive"
+                    ? "bg-destructive/15 text-red-900"
                     : tier === "preventive"
-                      ? "bg-amber-500/15 text-amber-800"
+                      ? "bg-amber-500/15 text-amber-900"
                       : tier === "green"
-                        ? "bg-success/15 text-emerald-800"
+                        ? "bg-success/15 text-emerald-900"
                         : "bg-secondary text-foreground";
 
                 return (
@@ -1269,13 +1281,13 @@ function TriageCommandView({
                               <span
                                 className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums ${
                                   sla.level === "critical_60"
-                                    ? "bg-destructive/15 text-destructive"
+                                    ? "bg-destructive/15 text-red-900"
                                     : sla.level === "warning_30"
-                                      ? "bg-amber-500/15 text-amber-800"
+                                      ? "bg-amber-500/15 text-amber-900"
                                       : "bg-secondary text-foreground"
                                 }`}
                               >
-                                <Clock className="size-3 shrink-0" /> {sla.label}
+                                <Clock className="size-3 shrink-0" aria-hidden="true" /> {sla.label}
                               </span>
                             )}
                             {row.active_alert_volunteer_name && (
@@ -1566,14 +1578,22 @@ function SeniorCommandDetail({
                   } else if (actionType === "open_dossier") {
                     setDetailTab("bitacora");
                   } else {
+                    const el = document.getElementById("console-dispatch-panel");
+                    const reducedMotion =
+                      typeof window !== "undefined" &&
+                      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                    el?.scrollIntoView({
+                      behavior: reducedMotion ? "auto" : "smooth",
+                      block: "center",
+                    });
                     toast.info(
-                      "Usa el panel de Despacho superior para asignar o coordinar el voluntario cercano.",
+                      "Usa el panel de Despacho inferior para asignar o coordinar el voluntario cercano.",
                     );
                   }
                 }}
               />
             </div>
-            <div className="print:hidden">
+            <div id="console-dispatch-panel" className="print:hidden">
               <DispatchPanel key={senior.senior_id} senior={senior} volunteers={volunteers} />
             </div>
             {latestLog ? (
@@ -1962,6 +1982,7 @@ function VolunteersNetworkView({
   const [busyVolId, setBusyVolId] = useState<string | null>(null);
 
   const [resName, setResName] = useState("");
+  const [resNeighborhood, setResNeighborhood] = useState("Chamberí");
   const [resSchedule, setResSchedule] = useState("");
   const [resDesc, setResDesc] = useState("");
   const [busyRes, setBusyRes] = useState(false);
@@ -1999,7 +2020,7 @@ function VolunteersNetworkView({
       const { data, error } = await supabase.rpc("console_upsert_community_resource", {
         _name: resName.trim(),
         _category: "centro_mayores",
-        _neighborhood: neighborhood.trim() || "Chamberí",
+        _neighborhood: resNeighborhood.trim() || "Chamberí",
         _schedule: resSchedule.trim(),
         _contact: "",
         _description: resDesc.trim(),
@@ -2303,7 +2324,7 @@ function VolunteersNetworkView({
           className="space-y-3 rounded-3xl border bg-card p-5 shadow-sm"
         >
           <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-            <Plus className="size-4 text-primary" /> Añadir recurso del barrio
+            <Plus className="size-4 text-primary" aria-hidden="true" /> Añadir recurso del barrio
           </h3>
           <input
             type="text"
@@ -2312,7 +2333,15 @@ function VolunteersNetworkView({
             value={resName}
             onChange={(e) => setResName(e.target.value)}
             placeholder="Ej. Centro Cultural Vallehermoso"
-            className="h-9 w-full rounded-xl border bg-background px-3 text-xs"
+            className="h-10 w-full rounded-xl border bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          <input
+            type="text"
+            aria-label="Barrio del recurso comunitario"
+            value={resNeighborhood}
+            onChange={(e) => setResNeighborhood(e.target.value)}
+            placeholder="Barrio (ej. Chamberí)"
+            className="h-10 w-full rounded-xl border bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <input
             type="text"

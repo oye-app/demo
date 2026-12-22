@@ -132,7 +132,7 @@ function Welcome() {
         >
           <section className="flex flex-col justify-center space-y-8">
             <div className="space-y-4">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-primary">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-3.5 py-1.5 text-xs font-bold text-secondary-foreground">
                 <Sparkles className="size-3.5" aria-hidden="true" />
                 Acompañamiento diario por voz · Sin hardware en casa
               </span>
@@ -256,7 +256,7 @@ function Intro({ onDone }: { onDone: () => void }) {
           />
         ))}
       </div>
-      <div key={i} className="animate-rise pt-6">
+      <div key={i} aria-live="polite" className="animate-rise pt-6">
         <p className="text-xs font-extrabold uppercase tracking-wider text-primary tabular-nums">
           {i + 1} de {SLIDES.length}
         </p>
@@ -274,7 +274,7 @@ function Intro({ onDone }: { onDone: () => void }) {
               aria-current={k === i ? "step" : undefined}
               aria-label={`Paso ${k + 1} de ${SLIDES.length}`}
               onClick={() => setI(k)}
-              className="tap inline-flex min-h-11 min-w-7 items-center justify-center px-1"
+              className="tap inline-flex min-h-11 min-w-11 items-center justify-center px-1"
             >
               <span
                 className={`block h-2.5 rounded-full transition-[width,background-color] duration-200 ease-out ${

@@ -48,10 +48,10 @@ const TIER_STYLES: Record<
 
 function actionIcon(actionType: RiskAction["actionType"]) {
   if (actionType === "call_now")
-    return <PhoneCall className="w-3.5 h-3.5 text-rose-600 shrink-0" />;
+    return <PhoneCall className="w-3.5 h-3.5 text-rose-700 shrink-0" aria-hidden="true" />;
   if (actionType === "assign_volunteer")
-    return <Users className="w-3.5 h-3.5 text-sky-600 shrink-0" />;
-  return <Activity className="w-3.5 h-3.5 text-emerald-700 shrink-0" />;
+    return <Users className="w-3.5 h-3.5 text-sky-700 shrink-0" aria-hidden="true" />;
+  return <Activity className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />;
 }
 
 export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProps) {
@@ -76,7 +76,7 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
 
         <div className="flex items-center gap-2">
           <span
-            className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600 tabular-nums"
+            className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 tabular-nums"
             title="Porcentaje de dimensiones clínicas respaldadas por datos reales en Supabase"
           >
             Datos reales: {radar.dataCompletenessPct}%
@@ -91,7 +91,14 @@ export function RiskRadarCard({ radar, seniorName, onAction }: RiskRadarCardProp
 
       {/* Linear Risk Gauge */}
       <div className="space-y-1">
-        <div className="h-2.5 w-full rounded-full bg-white/90 border border-slate-200 overflow-hidden">
+        <div
+          role="meter"
+          aria-label={`Puntuación de riesgo de ${seniorName}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={radar.score}
+          className="h-2.5 w-full rounded-full bg-white/90 border border-slate-200 overflow-hidden"
+        >
           <div
             className={`h-full transition-[width] duration-300 ease-out ${style.bar}`}
             style={{ width: `${Math.max(4, radar.score)}%` }}

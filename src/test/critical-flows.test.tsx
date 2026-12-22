@@ -345,8 +345,10 @@ describe("Critical user, clinical & RGPD UI flows", () => {
     renderWithQuery(<EnterprisePortal />);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      /Acompañamiento clínico diario por voz IA/i,
+      /La IA llama cada día\. El humano acude cuando hace falta\./i,
     );
+    expect(screen.getByText(/Consumo real medido en producción/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/690 €/i).length).toBeGreaterThanOrEqual(2);
     expect(
       screen.getByRole("region", { name: /Tabla comparativa de competidores B2B/i }),
     ).toBeInTheDocument();
@@ -354,6 +356,7 @@ describe("Critical user, clinical & RGPD UI flows", () => {
 
     const municipalPreset = screen.getByRole("button", { name: /Ayuntamiento \/ Distrito/i });
     fireEvent.click(municipalPreset);
-    expect(screen.getByLabelText(/Número de mayores en seguimiento/i)).toHaveValue("250");
+    expect(municipalPreset).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText(/Mayores en seguimiento diario/i)).toHaveValue("250");
   });
 });

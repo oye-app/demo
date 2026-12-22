@@ -21,7 +21,6 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -142,7 +141,6 @@ function Admin() {
     <div
       className={`mx-auto flex min-h-dvh flex-col px-4 py-4 sm:px-5 ${isDesktop ? "max-w-6xl" : "max-w-2xl"}`}
     >
-      <Toaster position="top-center" />
       <header className="flex min-h-12 flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div className="flex items-center gap-3">
           <Link
@@ -192,7 +190,11 @@ function Admin() {
           )}
         </div>
       </header>
-      <main className="flex flex-1 flex-col pt-4">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="flex flex-1 flex-col pt-4 focus:outline-none"
+      >
         {session === undefined ? (
           <AdminSkeleton />
         ) : !session ? (
@@ -270,7 +272,7 @@ function SignIn() {
           className="lovable-auth-button w-full"
           onClick={() => social("lovable")}
         >
-          Continue with Lovable
+          Continuar con Lovable
         </button>
         <BigButton type="button" tone="ghost" onClick={() => social("google")}>
           Continuar con Google
@@ -280,6 +282,7 @@ function SignIn() {
           <input
             className={input}
             type="email"
+            autoComplete="email"
             required
             placeholder="Correo"
             aria-label="Correo"
@@ -289,6 +292,7 @@ function SignIn() {
           <input
             className={input}
             type="password"
+            autoComplete={mode === "in" ? "current-password" : "new-password"}
             required
             minLength={6}
             placeholder="Contraseña"
@@ -345,9 +349,23 @@ function Editor() {
           Gestión de personas mayores, voluntariado y entidad.
         </p>
       </div>
-      <nav
+      <div
         aria-label="Administración"
         role="tablist"
+        onKeyDown={(e) => {
+          const idx = tabs.findIndex(([k]) => k === tab);
+          let nextIdx = -1;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = tabs.length - 1;
+          if (nextIdx >= 0) {
+            e.preventDefault();
+            const nextKey = tabs[nextIdx]![0];
+            setTab(nextKey);
+            document.getElementById(`admin-tab-${nextKey}`)?.focus();
+          }
+        }}
         className="sticky top-0 z-10 mt-1 grid grid-cols-5 gap-1 rounded-2xl bg-secondary p-1"
       >
         {tabs.map(([k, l, Icon]) => (
@@ -356,10 +374,11 @@ function Editor() {
             key={k}
             id={`admin-tab-${k}`}
             role="tab"
+            tabIndex={tab === k ? 0 : -1}
             aria-selected={tab === k}
             aria-controls="admin-tabpanel"
             onClick={() => setTab(k)}
-            className={`relative flex min-w-0 ${isDesktop ? "h-11 flex-row gap-2 px-2 text-xs" : "h-14 flex-col gap-0.5 px-1 text-[11px]"} items-center justify-center rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tab === k ? "bg-card text-primary shadow-card" : "text-secondary-foreground hover:text-foreground"}`}
+            className={`relative flex min-w-0 ${isDesktop ? "h-11 flex-row gap-2 px-2 text-xs" : "h-14 flex-col gap-0.5 px-1 text-[11px]"} items-center justify-center rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tab === k ? "bg-card text-secondary-foreground shadow-card" : "text-secondary-foreground/85 hover:text-foreground"}`}
           >
             <Icon
               className={isDesktop ? "size-4 shrink-0" : "size-5 shrink-0"}
@@ -376,11 +395,12 @@ function Editor() {
             {k === "recomendaciones" && pending > 0 && (
               <span className="absolute top-1 right-1.5 grid min-w-5 place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold tabular-nums text-destructive-foreground">
                 {pending}
+                <span className="sr-only"> pendientes</span>
               </span>
             )}
           </button>
         ))}
-      </nav>
+      </div>
       <div
         id="admin-tabpanel"
         role="tabpanel"
@@ -1129,16 +1149,6 @@ function Referrals({ onChange }: { onChange: () => void }) {
             confirma que la persona mayor o su representante legal ha otorgado consentimiento
             explícito e informado.
           </AlertDialogDescription>
-          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
-            <AlertDialogCancel disabled={!!busyId}>Cancelar</AlertDialogCancel>
-            <Button
-              type="button"
-              disabled={!!busyId}
-              onClick={() => confirmAccept && void accept(confirmAccept)}
-            >
-              {busyId ? "Activando…" : "Confirmar y dar de alta"}
-            </Button>
-          </div>
           {orgs.length > 1 && (
             <label className="block pt-1">
               <span className="mb-1 block text-xs font-semibold text-muted-foreground">
@@ -1158,6 +1168,16 @@ function Referrals({ onChange }: { onChange: () => void }) {
               </select>
             </label>
           )}
+          <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+            <AlertDialogCancel disabled={!!busyId}>Cancelar</AlertDialogCancel>
+            <Button
+              type="button"
+              disabled={!!busyId}
+              onClick={() => confirmAccept && void accept(confirmAccept)}
+            >
+              {busyId ? "Activando…" : "Confirmar y dar de alta"}
+            </Button>
+          </div>
         </AlertDialogContent>
       </AlertDialog>
     </div>

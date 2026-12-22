@@ -25,7 +25,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { BigButton, Screen, Segmented } from "@/components/oye";
+import { BigButton, Screen, Segmented, btn } from "@/components/oye";
 import { WellbeingCard } from "@/components/wellbeing-card";
 import { PersonGate } from "@/components/person-context";
 import { personSearch, usePerson } from "@/lib/people";
@@ -208,17 +208,6 @@ function Agenda({
     enableBeforeUnload: dirty,
     withResolver: true,
   });
-  useEffect(() => {
-    if (blocker.status !== "blocked") return;
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        blocker.reset();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [blocker]);
   const hydratedSeniorRef = useRef<string | null>(null);
   useEffect(() => {
     if (!data?.id || hydratedSeniorRef.current === seniorId) return;
@@ -338,27 +327,43 @@ function Agenda({
         {field("appointments", "Citas", "Ej.: médico el jueves 10:00", CalendarDays)}
         {field("birthday", "Cumpleaños", "Ej.: 14 de marzo", Cake)}
       </section>
-      {blocker.status === "blocked" && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Cambios sin guardar"
-          className="fixed inset-0 z-50 grid place-items-center bg-background/95 p-5"
-        >
-          <div className="w-full max-w-sm space-y-3 rounded-2xl border bg-card p-5 shadow-card">
-            <h2 className="text-xl font-bold">Cambios sin guardar</h2>
+      <AlertDialog
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open && !busy && blocker.status === "blocked") blocker.reset();
+        }}
+      >
+        <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-xl font-bold">Cambios sin guardar</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tienes modificaciones pendientes en la ficha. Guarda antes de salir para no perderlas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2 pt-2">
+            <AlertDialogCancel asChild>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => blocker.status === "blocked" && blocker.reset()}
+                className={btn("ghost")}
+              >
+                Seguir editando
+              </button>
+            </AlertDialogCancel>
             <BigButton disabled={busy} onClick={() => void save()}>
-              Guardar y salir
+              {busy ? "Guardando…" : "Guardar y salir"}
             </BigButton>
-            <BigButton tone="ghost" onClick={() => blocker.proceed()}>
+            <BigButton
+              tone="quiet"
+              disabled={busy}
+              onClick={() => blocker.status === "blocked" && blocker.proceed()}
+            >
               Descartar
             </BigButton>
-            <BigButton tone="quiet" onClick={() => blocker.reset()}>
-              Seguir editando
-            </BigButton>
           </div>
-        </div>
-      )}
+        </AlertDialogContent>
+      </AlertDialog>
       <BigButton disabled={busy}>{busy ? "Guardando…" : "Guardar"}</BigButton>
     </form>
   );

@@ -55,8 +55,8 @@ export function VeracityAuditPanel({ logs }: { logs: CallLogRow[] }) {
         status === "verified_accurate"
           ? "Llamada marcada como verificada correcta"
           : status === "false_positive"
-          ? "Registrada corrección de falso positivo"
-          : "Registrada corrección de señal omitida"
+            ? "Registrada corrección de falso positivo"
+            : "Registrada corrección de señal omitida",
       );
       setQaNote("");
       await qc.invalidateQueries({ queryKey: ["console"] });
@@ -85,10 +85,10 @@ export function VeracityAuditPanel({ logs }: { logs: CallLogRow[] }) {
     provenance.tone === "llm"
       ? "bg-primary/15 text-primary"
       : provenance.tone === "sim"
-      ? "bg-purple-500/15 text-purple-700"
-      : provenance.tone === "rules"
-      ? "bg-amber-500/15 text-amber-800"
-      : "bg-muted text-muted-foreground";
+        ? "bg-purple-500/15 text-purple-700"
+        : provenance.tone === "rules"
+          ? "bg-amber-500/15 text-amber-800"
+          : "bg-muted text-muted-foreground";
 
   return (
     <div className="space-y-4">
@@ -100,7 +100,8 @@ export function VeracityAuditPanel({ logs }: { logs: CallLogRow[] }) {
               Auditoría Clínica «Dato ↔ Evidencia Real» & Control de Calidad (QA)
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Contrasta exactamente lo que habló la persona mayor con la clasificación automática y registra validación humana.
+              Contrasta exactamente lo que habló la persona mayor con la clasificación automática y
+              registra validación humana.
             </p>
           </div>
 
@@ -126,7 +127,9 @@ export function VeracityAuditPanel({ logs }: { logs: CallLogRow[] }) {
 
         {/* Provenance + Validity + QA Status Pills */}
         <div className="flex flex-wrap gap-2 text-[11px] font-bold">
-          <span className={`rounded-full px-3 py-1 ${provenanceCls}`}>Motor: {provenance.label}</span>
+          <span className={`rounded-full px-3 py-1 ${provenanceCls}`}>
+            Motor: {provenance.label}
+          </span>
           <span className={`rounded-full px-3 py-1 ${qaInfo.cls}`}>QA: {qaInfo.label}</span>
           {callValidity && (
             <span
@@ -141,14 +144,17 @@ export function VeracityAuditPanel({ logs }: { logs: CallLogRow[] }) {
           )}
           {auditMeta?.has_timestamps !== undefined && (
             <span className="rounded-full bg-secondary px-3 py-1 text-secondary-foreground">
-              {auditMeta.user_turns_count ?? 0} turnos usuario · {auditMeta.user_words_count ?? 0} palabras
+              {auditMeta.user_turns_count ?? 0} turnos usuario · {auditMeta.user_words_count ?? 0}{" "}
+              palabras
             </span>
           )}
         </div>
 
         {provenance.tone === "rules" && (
-          <div className="rounded-2xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
-            <strong>Modo determinista activo:</strong> Esta llamada se analizó sin LLM externo (`OPENAI_API_KEY` no configurada en Supabase). Configura `OPENAI_API_KEY` en Edge Function Secrets para combinar comprensión semántica GPT-4o + verificación por cita exacta.
+          <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+            <strong>Modo determinista activo:</strong> Esta llamada se analizó mediante reglas
+            clínicas locales sin servicio LLM externo. Configura el proveedor de análisis semántico
+            en el entorno seguro para combinar comprensión contextual y verificación literal.
           </div>
         )}
 
@@ -156,46 +162,59 @@ export function VeracityAuditPanel({ logs }: { logs: CallLogRow[] }) {
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="rounded-2xl border bg-background/70 p-4 space-y-2.5">
             <p className="flex items-center gap-1.5 text-xs font-extrabold text-foreground">
-              <MessageSquareText className="size-4 text-primary" />
+              <MessageSquareText className="size-4 text-primary" aria-hidden="true" />
               Transcripción Completa Turno a Turno ({turns.length})
             </p>
             {turns.length > 0 ? (
-              <ol className="max-h-72 space-y-2 overflow-y-auto pr-1 text-xs">
-                {turns.map((t, i) => (
-                  <li
-                    key={i}
-                    className={`rounded-xl border p-2.5 ${
-                      t.role === "user" ? "border-primary/25 bg-primary/5" : "bg-card"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground mb-1">
-                      <span className="inline-flex items-center gap-1">
-                        {t.role === "user" ? (
-                          <>
-                            <UserRound className="size-3 text-primary" /> Persona Mayor
-                          </>
-                        ) : (
-                          <>
-                            <Bot className="size-3" /> Agente OYE
-                          </>
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label="Transcripción turno a turno de la llamada"
+                className="max-h-72 overflow-y-auto pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ol className="space-y-2 text-xs">
+                  {turns.map((t, i) => (
+                    <li
+                      key={i}
+                      className={`rounded-xl border p-2.5 ${
+                        t.role === "user" ? "border-primary/25 bg-primary/5" : "bg-card"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground mb-1">
+                        <span className="inline-flex items-center gap-1">
+                          {t.role === "user" ? (
+                            <>
+                              <UserRound className="size-3 text-primary" aria-hidden="true" />{" "}
+                              Persona Mayor
+                            </>
+                          ) : (
+                            <>
+                              <Bot className="size-3" aria-hidden="true" /> Agente OYE
+                            </>
+                          )}
+                        </span>
+                        {typeof t.timeSec === "number" && (
+                          <span className="tabular-nums">[{t.timeSec}s]</span>
                         )}
-                      </span>
-                      {typeof t.timeSec === "number" && <span>[{t.timeSec}s]</span>}
-                    </div>
-                    <p className="text-foreground leading-relaxed">{t.text}</p>
-                  </li>
-                ))}
-              </ol>
+                      </div>
+                      <p className="text-foreground leading-relaxed">{t.text}</p>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             ) : (
               <div className="space-y-2 text-xs text-muted-foreground">
                 <p>
-                  Esta llamada fue analizada antes de activar el archivado turno a turno en `call_logs.transcript_turns`.
-                  Citas literales verificadas conservadas en el informe:
+                  Esta llamada fue analizada antes de activar el archivado turno a turno. Citas
+                  literales verificadas conservadas en el informe:
                 </p>
                 {quotes.length > 0 ? (
                   <ul className="space-y-1.5">
                     {quotes.map((q, idx) => (
-                      <li key={idx} className="rounded-xl border bg-card p-2.5 italic text-foreground">
+                      <li
+                        key={idx}
+                        className="rounded-xl border bg-card p-2.5 italic text-foreground"
+                      >
                         «{q}»
                       </li>
                     ))}
@@ -219,7 +238,9 @@ export function VeracityAuditPanel({ logs }: { logs: CallLogRow[] }) {
                 Resultado generado: {selected.nivel_alerta || selected.status}{" "}
                 {selected.global_pct !== null ? `(${selected.global_pct}%)` : ""}
               </p>
-              <p className="text-muted-foreground">{selected.report?.summary || selected.motivo || "Sin resumen"}</p>
+              <p className="text-muted-foreground">
+                {selected.report?.summary || selected.motivo || "Sin resumen"}
+              </p>
             </div>
 
             {selected.qa_reviewed_at && (

@@ -118,10 +118,14 @@ export function DispatchPanel({
       )}
 
       <div>
-        <label className="mb-1 block text-xs font-semibold text-muted-foreground">
+        <label
+          htmlFor="dispatch-note"
+          className="mb-1 block text-xs font-semibold text-muted-foreground"
+        >
           Nota operativa para el voluntario (opcional)
         </label>
         <input
+          id="dispatch-note"
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -132,7 +136,8 @@ export function DispatchPanel({
 
       {ranked.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          No hay voluntarios dados de alta todavía. Añádelos desde la pestaña «Red de Voluntarios».
+          No hay voluntarios dados de alta todavía. Añádelos desde la pestaña «Voluntarios &
+          Barrio».
         </p>
       ) : (
         <ul className="space-y-2">
@@ -147,8 +152,8 @@ export function DispatchPanel({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="font-bold text-foreground">{v.name}</span>
                   {idx === 0 && v.available && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">
-                      <Sparkles className="size-2.5" /> Recomendado
+                    <span className="inline-flex items-center gap-0.5 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                      <Sparkles className="size-2.5" aria-hidden="true" /> Recomendado
                     </span>
                   )}
                   <span
@@ -179,6 +184,7 @@ export function DispatchPanel({
               </div>
               <button
                 type="button"
+                aria-label={`${isAssigned ? "Reasignar" : "Asignar"} aviso a ${v.name}`}
                 disabled={
                   !v.available ||
                   busyId !== null ||
@@ -186,7 +192,7 @@ export function DispatchPanel({
                   senior.active_alert_status === "arrived"
                 }
                 onClick={() => void assign(v)}
-                className="inline-flex min-h-9 items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-10 items-center gap-1 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Send className="size-3" aria-hidden="true" />
                 {busyId === v.id ? "Asignando…" : isAssigned ? "Reasignar" : "Asignar"}

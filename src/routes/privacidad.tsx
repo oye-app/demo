@@ -22,7 +22,11 @@ function PrivacyPage() {
     <div className="min-h-dvh bg-background text-foreground">
       <header className="sticky top-0 z-20 border-b bg-card/95 px-4 py-3 backdrop-blur md:px-8">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-2 font-black text-foreground">
+          <Link
+            to="/"
+            aria-label="Inicio OYE"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg font-black text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <OyeLogo />
           </Link>
           <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
@@ -43,9 +47,13 @@ function PrivacyPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 md:px-8 md:py-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-4xl space-y-6 px-4 py-8 focus:outline-none md:px-8 md:py-10"
+      >
         <section className="space-y-3 rounded-3xl border bg-card p-6 shadow-sm md:p-8">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-secondary-foreground">
             <ShieldCheck className="size-4" aria-hidden="true" /> RGPD (UE) 2016/679 · Categoría
             Especial Art. 9 · LOPDGDD
           </span>
@@ -135,7 +143,7 @@ function PrivacyPage() {
               112
             </a>
             ,{" "}
-            <a href="tel:061" className="font-bold text-foreground underline-offset-2">
+            <a href="tel:061" className="font-bold text-foreground underline underline-offset-2">
               061
             </a>{" "}
             o{" "}
@@ -162,38 +170,47 @@ function PrivacyPage() {
             o ejecutando la exportación desde su espacio autorizado.
           </p>
         </section>
-
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-5 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <PhoneCall className="size-3.5 text-primary" aria-hidden="true" /> Urgencias sanitarias
-            en España:{" "}
-            <a
-              href="tel:112"
-              className="font-bold text-foreground underline-offset-2 hover:underline"
-            >
-              112
-            </a>{" "}
-            · Conducta suicida:{" "}
-            <a
-              href="tel:024"
-              className="font-bold text-foreground underline-offset-2 hover:underline"
-            >
-              024
-            </a>
-          </span>
-          <div className="flex flex-wrap items-center gap-4 font-bold">
-            <Link to="/terminos" className="text-primary hover:underline">
-              Ver Términos y Aviso Legal
-            </Link>
-            <Link to="/consola" className="hover:text-foreground">
-              Consola ONG
-            </Link>
-            <Link to="/bienvenida" className="hover:text-foreground">
-              Acceso Familia / Voluntario
-            </Link>
-          </div>
-        </footer>
       </main>
+
+      <footer className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 border-t px-4 py-5 text-xs text-muted-foreground md:px-8">
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <PhoneCall className="size-3.5 text-primary" aria-hidden="true" /> Urgencias sanitarias en
+          España:{" "}
+          <a
+            href="tel:112"
+            className="inline-flex min-h-8 items-center px-1 font-bold text-foreground underline underline-offset-2 hover:text-primary"
+          >
+            112
+          </a>{" "}
+          · Conducta suicida:{" "}
+          <a
+            href="tel:024"
+            className="inline-flex min-h-8 items-center px-1 font-bold text-foreground underline underline-offset-2 hover:text-primary"
+          >
+            024
+          </a>
+        </span>
+        <div className="flex flex-wrap items-center gap-2 font-bold">
+          <Link
+            to="/terminos"
+            className="inline-flex min-h-10 items-center rounded-lg px-2 text-secondary-foreground underline-offset-2 hover:underline"
+          >
+            Ver Términos y Aviso Legal
+          </Link>
+          <Link
+            to="/consola"
+            className="inline-flex min-h-10 items-center rounded-lg px-2 hover:text-foreground"
+          >
+            Consola ONG
+          </Link>
+          <Link
+            to="/bienvenida"
+            className="inline-flex min-h-10 items-center rounded-lg px-2 hover:text-foreground"
+          >
+            Acceso Familia / Voluntario
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

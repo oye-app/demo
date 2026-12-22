@@ -88,13 +88,17 @@ function EmpresasRoute() {
       />
 
       {/* Desktop Sticky Enterprise Header */}
-      <header className="sticky top-0 z-30 border-b bg-card/95 px-4 py-3 backdrop-blur md:px-8 print:hidden">
+      <header className="sticky top-0 z-30 border-b bg-card/95 px-4 py-2.5 backdrop-blur md:px-8 print:hidden">
         <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <Link to="/empresas" className="shrink-0 text-primary">
+            <Link
+              to="/empresas"
+              aria-label="Inicio OYE Empresas"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-lg text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
               <OyeLogo />
             </Link>
-            <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary sm:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-secondary-foreground sm:inline-flex">
               <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="xl:hidden">Enterprise</span>
               <span className="hidden xl:inline">
@@ -105,21 +109,36 @@ function EmpresasRoute() {
 
           <nav
             aria-label="Secciones Enterprise"
-            className="hidden items-center gap-5 whitespace-nowrap text-xs font-bold text-muted-foreground xl:flex"
+            className="hidden items-center gap-1 whitespace-nowrap text-xs font-bold text-muted-foreground xl:flex"
           >
-            <a href="#simulador-roi" className="hover:text-foreground transition-colors">
+            <a
+              href="#simulador-roi"
+              className="inline-flex min-h-10 items-center rounded-lg px-2.5 transition-colors hover:bg-secondary/70 hover:text-foreground"
+            >
               Simulador ROI
             </a>
-            <a href="#sandbox-clinico" className="hover:text-foreground transition-colors">
+            <a
+              href="#sandbox-clinico"
+              className="inline-flex min-h-10 items-center rounded-lg px-2.5 transition-colors hover:bg-secondary/70 hover:text-foreground"
+            >
               Sandbox GPT-4o & FHIR
             </a>
-            <a href="#comparativa" className="hover:text-foreground transition-colors">
+            <a
+              href="#comparativa"
+              className="inline-flex min-h-10 items-center rounded-lg px-2.5 transition-colors hover:bg-secondary/70 hover:text-foreground"
+            >
               Comparativa Global
             </a>
-            <a href="#trust-center" className="hover:text-foreground transition-colors">
+            <a
+              href="#trust-center"
+              className="inline-flex min-h-10 items-center rounded-lg px-2.5 transition-colors hover:bg-secondary/70 hover:text-foreground"
+            >
               Trust Center
             </a>
-            <a href="#piloto-30d" className="hover:text-foreground transition-colors">
+            <a
+              href="#piloto-30d"
+              className="inline-flex min-h-10 items-center rounded-lg px-2.5 transition-colors hover:bg-secondary/70 hover:text-foreground"
+            >
               Piloto 30 Días
             </a>
           </nav>
@@ -128,14 +147,14 @@ function EmpresasRoute() {
             <DeviceModeBadge compact />
             <Link
               to="/bienvenida"
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border bg-background px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border bg-background px-3 py-2 text-xs font-bold text-foreground transition-colors hover:bg-secondary"
             >
               <Smartphone className="size-3.5" aria-hidden="true" />
               App Móvil
             </Link>
             <Link
               to="/consola"
-              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3.5 py-2 text-xs font-extrabold text-primary-foreground shadow-xs hover:bg-primary/90"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-primary px-3.5 py-2 text-xs font-extrabold text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
             >
               <Sparkles className="size-3.5" aria-hidden="true" />
               <span className="sm:hidden">Consola ONG</span>
@@ -143,29 +162,76 @@ function EmpresasRoute() {
             </Link>
           </div>
         </div>
+        <nav
+          aria-label="Accesos rápidos Enterprise"
+          className="mx-auto mt-2 flex max-w-[1380px] gap-1.5 overflow-x-auto pb-0.5 text-xs font-bold text-muted-foreground xl:hidden"
+        >
+          <a
+            href="#simulador-roi"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-full border bg-background px-3 transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            Simulador ROI
+          </a>
+          <a
+            href="#sandbox-clinico"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-full border bg-background px-3 transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            Sandbox GPT-4o
+          </a>
+          <a
+            href="#comparativa"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-full border bg-background px-3 transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            Comparativa
+          </a>
+          <a
+            href="#trust-center"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-full border bg-background px-3 transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            Trust Center
+          </a>
+          <a
+            href="#piloto-30d"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-full border bg-background px-3 transition-colors hover:bg-secondary hover:text-foreground"
+          >
+            Piloto 30 Días
+          </a>
+        </nav>
       </header>
 
-      <main id="main-content" className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
         <EnterprisePortal />
       </main>
 
       <footer className="border-t bg-card px-4 py-6 md:px-8">
         <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
-          <p>
+          <p className="text-pretty">
             <strong className="text-foreground">OYE Platform</strong> · Voz telefónica universal sin
             hardware · Triaje clínico + cierre vecinal verificable.
           </p>
-          <div className="flex flex-wrap items-center gap-4 font-bold print:hidden">
-            <Link to="/consola" className="text-primary hover:underline">
+          <div className="flex flex-wrap items-center gap-1.5 font-bold print:hidden">
+            <Link
+              to="/consola"
+              className="inline-flex min-h-10 items-center rounded-lg px-2 text-secondary-foreground underline-offset-2 hover:underline"
+            >
               Entrar a Consola de Coordinación
             </Link>
-            <Link to="/bienvenida" className="hover:text-foreground">
+            <Link
+              to="/bienvenida"
+              className="inline-flex min-h-10 items-center rounded-lg px-2 hover:text-foreground"
+            >
               Acceso Familia / Voluntario
             </Link>
-            <Link to="/privacidad" className="hover:text-foreground">
+            <Link
+              to="/privacidad"
+              className="inline-flex min-h-10 items-center rounded-lg px-2 hover:text-foreground"
+            >
               Privacidad y RGPD
             </Link>
-            <Link to="/terminos" className="hover:text-foreground">
+            <Link
+              to="/terminos"
+              className="inline-flex min-h-10 items-center rounded-lg px-2 hover:text-foreground"
+            >
               Términos y Aviso Clínico
             </Link>
           </div>

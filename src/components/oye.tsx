@@ -174,7 +174,7 @@ export function Screen({
                 <Link
                   to="/empresas"
                   aria-current={path === "/empresas" ? "page" : undefined}
-                  className="flex items-center gap-2.5 rounded-2xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-extrabold text-primary transition-[background-color,border-color] duration-150 ease-out hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  className="flex items-center gap-2.5 rounded-2xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs font-extrabold text-secondary-foreground transition-[background-color,border-color] duration-150 ease-out hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 >
                   <Calculator className="size-4 shrink-0" aria-hidden="true" />
                   <span>Portal Empresas & ROI</span>
@@ -205,7 +205,7 @@ export function Screen({
                     aria-label="Volver al inicio"
                     className="tap grid size-9 shrink-0 place-items-center rounded-xl border bg-background text-primary hover:bg-secondary"
                   >
-                    <ChevronLeft className="size-5" />
+                    <ChevronLeft className="size-5" aria-hidden="true" />
                   </Link>
                 )}
                 <p className="truncate text-lg font-extrabold text-foreground">
@@ -221,7 +221,8 @@ export function Screen({
                     <Link
                       to={personSection(path)}
                       search={{ sid: undefined, aid: undefined }}
-                      className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-bold text-primary hover:bg-secondary/80"
+                      aria-label="Cambiar persona"
+                      className="inline-flex min-h-8 items-center rounded-lg bg-secondary px-2.5 py-1 text-xs font-bold text-secondary-foreground hover:bg-secondary/80"
                     >
                       Cambiar
                     </Link>
@@ -339,7 +340,7 @@ function BottomNav({ path }: { path: string }) {
                   {accent ? (
                     <span
                       className={`-mt-4 grid size-11 place-items-center rounded-full bg-primary text-primary-foreground shadow-cta ring-4 ring-card/90 ${
-                        active ? "outline-2 outline-offset-2 outline-primary/40" : ""
+                        active ? "outline-2 outline-offset-2 outline-ring" : ""
                       }`}
                     >
                       <Icon className="size-5" fill="currentColor" aria-hidden="true" />

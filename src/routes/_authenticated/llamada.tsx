@@ -15,7 +15,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { BigButton, Screen } from "@/components/oye";
+import { BigButton, Screen, btn } from "@/components/oye";
 import { PersonGate } from "@/components/person-context";
 import { personSearch, usePerson } from "@/lib/people";
 import { useMe } from "@/lib/auth";
@@ -537,8 +537,8 @@ function Call() {
             >
               {isCompleted ? "Nueva llamada" : "Volver"}
             </BigButton>
-            <Link to="/" search={{ sid }} className="block">
-              <BigButton>Ver en inicio</BigButton>
+            <Link to="/" search={{ sid }} className={btn("primary")}>
+              Ver en inicio
             </Link>
           </div>
         }
@@ -547,10 +547,7 @@ function Call() {
           <h1 className="sr-only">{isCompleted ? `Informe de ${n}` : `Llamando a ${n}`}</h1>
           {/* Active Call Live Banner */}
           {!isCompleted && (
-            <section
-              className="flex flex-col items-center justify-center gap-4 rounded-3xl bg-card p-6 text-center shadow-card"
-              aria-live="polite"
-            >
+            <section className="flex flex-col items-center justify-center gap-4 rounded-3xl bg-card p-6 text-center shadow-card">
               <span className="relative grid size-24 place-items-center rounded-full bg-primary text-primary-foreground shadow-cta">
                 <span className="animate-ring motion-reduce:animate-none absolute inset-0 rounded-full bg-primary" />
                 <Phone
@@ -559,7 +556,18 @@ function Call() {
                 />
               </span>
               <div>
-                <p className="text-2xl font-extrabold tabular-nums">
+                <span
+                  role={isEmergency ? "alert" : "status"}
+                  aria-live={isEmergency ? "assertive" : "polite"}
+                  className="sr-only"
+                >
+                  {isAnalyzing
+                    ? "Analizando conversación"
+                    : isEmergency
+                      ? "¡Alerta crítica en la llamada!"
+                      : `Llamada en curso con ${n}`}
+                </span>
+                <p aria-live="off" className="text-2xl font-extrabold tabular-nums">
                   {isAnalyzing
                     ? "Analizando conversación..."
                     : isEmergency
@@ -688,8 +696,8 @@ function Call() {
             >
               Otra llamada
             </BigButton>
-            <Link to="/" search={{ sid }} className="block">
-              <BigButton>Ver en inicio</BigButton>
+            <Link to="/" search={{ sid }} className={btn("primary")}>
+              Ver en inicio
             </Link>
           </div>
         ) : undefined
@@ -700,10 +708,7 @@ function Call() {
           {live ? `Llamada simulada a ${n}` : `Resultado de llamada a ${n}`}
         </h1>
         {live && (
-          <section
-            className="flex h-full flex-col items-center justify-center gap-5 text-center"
-            aria-live="polite"
-          >
+          <section className="flex h-full flex-col items-center justify-center gap-5 text-center">
             <span className="relative grid size-24 place-items-center rounded-full bg-primary text-primary-foreground shadow-cta">
               <span className="animate-ring motion-reduce:animate-none absolute inset-0 rounded-full bg-primary" />
               <Phone
@@ -712,7 +717,10 @@ function Call() {
               />
             </span>
             <div>
-              <p className="text-2xl font-extrabold tabular-nums">
+              <span role="status" aria-live="polite" className="sr-only">
+                {simPhase === "ringing" ? `Llamando a ${n}` : `En llamada simulada con ${n}`}
+              </span>
+              <p aria-live="off" className="text-2xl font-extrabold tabular-nums">
                 {simPhase === "ringing"
                   ? "Llamando…"
                   : `En llamada · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`}
@@ -753,7 +761,11 @@ function Call() {
           </section>
         )}
         {simPhase === "think" && (
-          <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex h-full flex-col items-center justify-center gap-4 text-center"
+          >
             <span className="grid size-20 place-items-center rounded-full bg-secondary text-primary">
               <Sparkles
                 aria-hidden="true"

@@ -22,7 +22,11 @@ function TermsPage() {
     <div className="min-h-dvh bg-background text-foreground">
       <header className="sticky top-0 z-20 border-b bg-card/95 px-4 py-3 backdrop-blur md:px-8">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-          <Link to="/" className="flex items-center gap-2 font-black text-foreground">
+          <Link
+            to="/"
+            aria-label="Inicio OYE"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg font-black text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <OyeLogo />
           </Link>
           <div className="flex flex-wrap items-center gap-2.5 text-xs font-bold">
@@ -43,7 +47,11 @@ function TermsPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 md:px-8 md:py-10">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-4xl space-y-6 px-4 py-8 focus:outline-none md:px-8 md:py-10"
+      >
         <section className="space-y-3 rounded-3xl border bg-card p-6 shadow-sm md:p-8">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-extrabold text-amber-950">
             <AlertTriangle className="size-4 text-amber-700" aria-hidden="true" /> Aviso Operativo &
@@ -121,30 +129,39 @@ function TermsPage() {
             personales reales de terceros en sesiones públicas de demostración.
           </p>
         </section>
-
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t pt-5 text-xs text-muted-foreground">
-          <span>
-            Contacto legal y cumplimiento:{" "}
-            <a
-              href="mailto:legal@oye.app"
-              className="font-bold text-primary underline underline-offset-2"
-            >
-              legal@oye.app
-            </a>
-          </span>
-          <div className="flex flex-wrap items-center gap-4 font-bold">
-            <Link to="/privacidad" className="text-primary hover:underline">
-              Política de Privacidad y RGPD
-            </Link>
-            <Link to="/consola" className="hover:text-foreground">
-              Consola ONG
-            </Link>
-            <Link to="/bienvenida" className="hover:text-foreground">
-              Acceso Familia / Voluntario
-            </Link>
-          </div>
-        </footer>
       </main>
+
+      <footer className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 border-t px-4 py-5 text-xs text-muted-foreground md:px-8">
+        <span className="inline-flex flex-wrap items-center gap-1">
+          Contacto legal y cumplimiento:{" "}
+          <a
+            href="mailto:legal@oye.app"
+            className="inline-flex min-h-9 items-center px-1 font-bold text-secondary-foreground underline underline-offset-2"
+          >
+            legal@oye.app
+          </a>
+        </span>
+        <div className="flex flex-wrap items-center gap-2 font-bold">
+          <Link
+            to="/privacidad"
+            className="inline-flex min-h-10 items-center rounded-lg px-2 text-secondary-foreground underline-offset-2 hover:underline"
+          >
+            Política de Privacidad y RGPD
+          </Link>
+          <Link
+            to="/consola"
+            className="inline-flex min-h-10 items-center rounded-lg px-2 hover:text-foreground"
+          >
+            Consola ONG
+          </Link>
+          <Link
+            to="/bienvenida"
+            className="inline-flex min-h-10 items-center rounded-lg px-2 hover:text-foreground"
+          >
+            Acceso Familia / Voluntario
+          </Link>
+        </div>
+      </footer>
     </div>
   );
 }

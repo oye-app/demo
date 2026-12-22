@@ -526,12 +526,12 @@ function CallCta({ label = "Llamar ahora" }: { label?: string }) {
       className="tap flex items-center gap-4 rounded-3xl bg-primary p-4 text-primary-foreground shadow-cta"
     >
       <span className="relative grid size-12 shrink-0 place-items-center rounded-full bg-primary-foreground text-primary">
-        <span className="animate-ring absolute inset-0 rounded-full bg-primary-foreground" />
-        <Phone className="relative size-5" />
+        <span className="animate-ring motion-reduce:animate-none absolute inset-0 rounded-full bg-primary-foreground" />
+        <Phone className="relative size-5" aria-hidden="true" />
       </span>
       <span className="min-w-0">
         <span className="block text-lg font-bold">{label}</span>
-        <span className="block text-sm text-primary-foreground/80">
+        <span className="block text-sm text-primary-foreground">
           Llamada telefónica real · Análisis con IA
         </span>
       </span>

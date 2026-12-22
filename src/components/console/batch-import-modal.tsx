@@ -84,7 +84,7 @@ export function BatchImportModal({ open, onClose }: { open: boolean; onClose: ()
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
                 Carga hasta 500 mayores por lote con medicación, citas y vecino con llave. Admite
-                `;` o `,`.
+                punto y coma (;) o coma (,).
               </DialogDescription>
             </div>
           </div>
@@ -106,7 +106,7 @@ export function BatchImportModal({ open, onClose }: { open: boolean; onClose: ()
             <button
               type="button"
               onClick={() => setRaw(SAMPLE_BARRIO_CSV)}
-              className="rounded-xl border border-border bg-secondary/70 px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary"
+              className="min-h-10 rounded-xl border border-border bg-secondary/70 px-3 py-2 text-xs font-bold text-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Cargar plantilla de barrio (3 mayores ejemplo)
             </button>
@@ -114,7 +114,7 @@ export function BatchImportModal({ open, onClose }: { open: boolean; onClose: ()
               <button
                 type="button"
                 onClick={() => setRaw("")}
-                className="rounded-xl px-2.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-secondary"
+                className="min-h-10 rounded-xl px-2.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Limpiar
               </button>
@@ -122,11 +122,15 @@ export function BatchImportModal({ open, onClose }: { open: boolean; onClose: ()
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-muted-foreground">
-              Pega aquí filas desde Excel o CSV
-              (`nombre;edad;telefono;barrio;familia;llave;telefono_llave;medicacion;citas`)
+            <label
+              htmlFor="batch-csv-input"
+              className="mb-1 block text-xs font-bold text-muted-foreground"
+            >
+              Pega aquí filas desde Excel o CSV (nombre;edad;telefono;barrio;familia;llave;
+              telefono_llave;medicacion;citas)
             </label>
             <textarea
+              id="batch-csv-input"
               rows={6}
               value={raw}
               onChange={(e) => setRaw(e.target.value)}
@@ -136,7 +140,10 @@ export function BatchImportModal({ open, onClose }: { open: boolean; onClose: ()
           </div>
 
           {parsed.warnings.length > 0 && (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+            <div
+              role="status"
+              className="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950"
+            >
               <p className="mb-1 flex items-center gap-1.5 font-bold text-amber-900">
                 <AlertCircle className="size-4 text-amber-700" aria-hidden="true" /> Avisos de
                 validación ({parsed.warnings.length})
@@ -155,23 +162,40 @@ export function BatchImportModal({ open, onClose }: { open: boolean; onClose: ()
                 <CheckCircle2 className="size-4" aria-hidden="true" /> Vista previa:{" "}
                 {parsed.rows.length} personas listas para importar
               </p>
-              <div className="max-h-52 overflow-auto rounded-2xl border">
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label="Vista previa de personas a importar"
+                className="max-h-52 overflow-auto rounded-2xl border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 <table className="w-full text-left text-xs">
                   <thead className="sticky top-0 bg-secondary text-[11px] font-bold uppercase text-muted-foreground">
                     <tr>
-                      <th className="px-3 py-2">Nombre</th>
-                      <th className="px-3 py-2">Edad</th>
-                      <th className="px-3 py-2">Teléfono</th>
-                      <th className="px-3 py-2">Barrio</th>
-                      <th className="px-3 py-2">Llave</th>
-                      <th className="px-3 py-2">Medicación</th>
+                      <th scope="col" className="px-3 py-2">
+                        Nombre
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Edad
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Teléfono
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Barrio
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Llave
+                      </th>
+                      <th scope="col" className="px-3 py-2">
+                        Medicación
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {parsed.rows.slice(0, 20).map((r, i) => (
                       <tr key={`${r.name}-${i}`} className="bg-card">
                         <td className="px-3 py-1.5 font-bold">{r.name}</td>
-                        <td className="px-3 py-1.5">{r.age ?? "—"}</td>
+                        <td className="px-3 py-1.5 tabular-nums">{r.age ?? "—"}</td>
                         <td className="px-3 py-1.5 font-mono">{r.phone || "—"}</td>
                         <td className="px-3 py-1.5">{r.neighborhood}</td>
                         <td className="px-3 py-1.5">{r.key_contact_name || "—"}</td>

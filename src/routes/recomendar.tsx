@@ -182,15 +182,14 @@ function Recommend() {
       >
         {tipo === "mayor" ? (
           <>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="¿Quién es?">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="¿Quién es?">
               {RELATIONS.map((r) => (
                 <button
                   type="button"
                   key={r}
-                  role="radio"
-                  aria-checked={relation === r}
+                  aria-pressed={relation === r}
                   onClick={() => setRelation(r)}
-                  className={`tap rounded-full px-3.5 py-2 text-sm font-semibold ${relation === r ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-card"}`}
+                  className={`tap min-h-10 rounded-full border px-3.5 py-2 text-sm font-semibold ${relation === r ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground shadow-card hover:bg-secondary/60"}`}
                 >
                   {r}
                 </button>
@@ -210,7 +209,7 @@ function Recommend() {
                 />
               </label>
               <label className="block space-y-1">
-                <span className="text-xs font-bold text-foreground">Edad</span>
+                <span className="text-xs font-bold text-foreground">Edad (opcional)</span>
                 <input
                   className={field}
                   placeholder="78"
@@ -241,6 +240,7 @@ function Recommend() {
               <span className="text-xs font-bold text-foreground">Su nombre</span>
               <input
                 className={field}
+                autoComplete="name"
                 placeholder="Nombre completo"
                 value={v.referrer_name}
                 onChange={set("referrer_name")}
@@ -251,6 +251,7 @@ function Recommend() {
               <span className="text-xs font-bold text-foreground">Su teléfono (opcional)</span>
               <input
                 className={field}
+                autoComplete="tel"
                 placeholder="+34 600 000 000"
                 inputMode="tel"
                 value={v.referrer_phone}
@@ -297,10 +298,10 @@ function Recommend() {
             </label>
           </>
         )}
-        <label className="mt-1 flex cursor-pointer items-start gap-3 rounded-2xl bg-secondary p-3 text-sm text-secondary-foreground">
+        <label className="mt-1 flex cursor-pointer items-start gap-3 rounded-2xl bg-secondary p-3.5 text-sm text-secondary-foreground">
           <input
             type="checkbox"
-            className="mt-0.5 size-5 shrink-0 accent-primary"
+            className="mt-0.5 size-6 shrink-0 accent-primary"
             checked={consent}
             onChange={(e) => setConsent(e.target.checked)}
           />
@@ -336,7 +337,7 @@ function Recommend() {
       <Screen title={tipo === "mayor" ? "Recomendar a un vecino" : "Ser voluntario"}>
         <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr] items-start pb-6">
           <section className="rounded-3xl border bg-card p-6 shadow-xs space-y-4">
-            <span className="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-primary">
+            <span className="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-extrabold text-secondary-foreground">
               Anillo Comunitario OYE
             </span>
             <h1 className="text-2xl font-black leading-tight text-foreground">

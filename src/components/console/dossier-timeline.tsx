@@ -43,7 +43,7 @@ export function DossierTimelinePanel({
       t: string;
       d: string;
     },
-    clearForm = false
+    clearForm = false,
   ) {
     if (!payload.t.trim()) return;
     setBusy(true);
@@ -96,8 +96,8 @@ export function DossierTimelinePanel({
         it.ring === 3
           ? "bg-destructive/15 text-destructive"
           : it.ring === 1
-          ? "bg-primary/15 text-primary"
-          : "bg-secondary text-secondary-foreground",
+            ? "bg-primary/15 text-primary"
+            : "bg-secondary text-secondary-foreground",
       title: it.title,
       body: it.details,
       author: it.author_name,
@@ -111,8 +111,8 @@ export function DossierTimelinePanel({
         al.status === "visited"
           ? "bg-success/15 text-success"
           : al.status === "open"
-          ? "bg-warning/20 text-foreground"
-          : "bg-primary/15 text-primary",
+            ? "bg-warning/20 text-foreground"
+            : "bg-primary/15 text-primary",
       title: al.volunteer_name
         ? `Visita «Voy yo» (${al.volunteer_name}): ${al.visit_note || al.summary}`
         : al.summary || "Aviso comunitario",
@@ -128,8 +128,8 @@ export function DossierTimelinePanel({
         cl.nivel_alerta === "ROJO"
           ? "bg-destructive/15 text-destructive"
           : cl.nivel_alerta === "AMARILLO"
-          ? "bg-warning/20 text-foreground"
-          : "bg-success/15 text-success",
+            ? "bg-warning/20 text-foreground"
+            : "bg-success/15 text-success",
       title: cl.report?.home_headline || `Llamada ${cl.status}`,
       body: cl.report?.summary || cl.motivo || "",
       author: cl.duracion_seg ? `Voz IA (${cl.duracion_seg}s)` : "Voz IA",
@@ -139,68 +139,81 @@ export function DossierTimelinePanel({
   const sortedResources = [...resources].sort(
     (a, b) =>
       Number(b.neighborhood.toLowerCase() === senior.neighborhood.toLowerCase()) -
-      Number(a.neighborhood.toLowerCase() === senior.neighborhood.toLowerCase())
+      Number(a.neighborhood.toLowerCase() === senior.neighborhood.toLowerCase()),
   );
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 xl:grid-cols-2">
         {/* New Case Management / Ring Intervention Form */}
-        <form onSubmit={handleSubmit} className="rounded-3xl border bg-card p-5 shadow-sm space-y-3">
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-3xl border bg-card p-5 shadow-sm space-y-3"
+        >
           <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-            <ClipboardCheck className="size-4 text-primary" />
+            <ClipboardCheck className="size-4 text-primary" aria-hidden="true" />
             Registrar Actuación / Derivación por Anillos
           </h3>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            <select
-              aria-label="Categoría de intervención"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="h-9 rounded-xl border bg-background px-2.5 text-xs font-semibold"
-            >
-              {CATEGORIES.map(([val, lbl]) => (
-                <option key={val} value={val}>
-                  {lbl}
-                </option>
-              ))}
-            </select>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-muted-foreground">Categoría</span>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="h-10 w-full rounded-xl border bg-background px-2.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {CATEGORIES.map(([val, lbl]) => (
+                  <option key={val} value={val}>
+                    {lbl}
+                  </option>
+                ))}
+              </select>
+            </label>
 
-            <select
-              aria-label="Anillo de derivación"
-              value={ring}
-              onChange={(e) => setRing(Number(e.target.value))}
-              className="h-9 rounded-xl border bg-background px-2.5 text-xs font-semibold"
-            >
-              <option value={1}>Anillo 1 · Familia</option>
-              <option value={2}>Anillo 2 · Voluntariado / ONG</option>
-              <option value={3}>Anillo 3 · Centro Salud / UAD / 112</option>
-            </select>
+            <label className="block space-y-1 text-xs">
+              <span className="font-semibold text-muted-foreground">Anillo de derivación</span>
+              <select
+                value={ring}
+                onChange={(e) => setRing(Number(e.target.value))}
+                className="h-10 w-full rounded-xl border bg-background px-2.5 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value={1}>Anillo 1 · Familia</option>
+                <option value={2}>Anillo 2 · Voluntariado / ONG</option>
+                <option value={3}>Anillo 3 · Centro Salud / UAD / 112</option>
+              </select>
+            </label>
           </div>
 
-          <input
-            type="text"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Resumen de actuación (ej. Llamada a Lucía / Derivación a enfermera)"
-            className="h-9 w-full rounded-xl border bg-background px-3 text-xs"
-          />
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Resumen de actuación</span>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ej. Llamada a Lucía / Derivación a enfermera"
+              className="h-10 w-full rounded-xl border bg-background px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
 
-          <textarea
-            rows={2}
-            value={details}
-            onChange={(e) => setDetails(e.target.value)}
-            placeholder="Detalle clínico, acuerdos con el mayor o instrucciones para el siguiente turno…"
-            className="w-full rounded-xl border bg-background p-2.5 text-xs"
-          />
+          <label className="block space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Detalles (opcional)</span>
+            <textarea
+              rows={2}
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              placeholder="Detalle clínico, acuerdos con el mayor o instrucciones para el siguiente turno…"
+              className="w-full rounded-xl border bg-background p-2.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
 
           <button
             type="submit"
             disabled={busy || !title.trim()}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+            className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-primary py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-3.5" aria-hidden="true" />
             {busy ? "Guardando…" : "Añadir al expediente"}
           </button>
         </form>
@@ -209,17 +222,25 @@ export function DossierTimelinePanel({
         <section className="rounded-3xl border bg-card p-5 shadow-sm space-y-3">
           <div>
             <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-foreground">
-              <Compass className="size-4 text-primary" />
+              <Compass className="size-4 text-primary" aria-hidden="true" />
               Prescripción Social de Barrio (Marco Soledades 2026-2030)
             </h3>
             <p className="text-[11px] text-muted-foreground">
-              Recursos activos cerca de <strong>{senior.neighborhood || "Chamberí"}</strong> para prescribir con 1 clic.
+              Recursos activos cerca de <strong>{senior.neighborhood || "Chamberí"}</strong> para
+              prescribir con 1 clic.
             </p>
           </div>
 
-          <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
+          <div
+            role="region"
+            tabIndex={0}
+            aria-label="Recursos comunitarios cercanos"
+            className="max-h-60 space-y-2 overflow-y-auto pr-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             {sortedResources.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Sin recursos configurados para este barrio.</p>
+              <p className="text-xs text-muted-foreground">
+                Sin recursos configurados para este barrio.
+              </p>
             ) : (
               sortedResources.map((res) => (
                 <div
@@ -231,7 +252,9 @@ export function DossierTimelinePanel({
                     <p className="text-[11px] font-semibold text-primary">
                       {res.neighborhood} · {res.schedule}
                     </p>
-                    {res.description && <p className="mt-0.5 text-[11px] text-muted-foreground">{res.description}</p>}
+                    {res.description && (
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">{res.description}</p>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -254,27 +277,36 @@ export function DossierTimelinePanel({
           <h3 className="text-sm font-extrabold text-foreground">
             Bitácora Cronológica Unificada ({unifiedFeed.length} eventos)
           </h3>
-          {loadingDossier && <span className="text-[11px] text-muted-foreground">Sincronizando…</span>}
+          {loadingDossier && (
+            <span className="text-[11px] text-muted-foreground">Sincronizando…</span>
+          )}
         </div>
 
         {unifiedFeed.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No hay eventos registrados todavía en el historial.</p>
+          <p className="text-xs text-muted-foreground">
+            No hay eventos registrados todavía en el historial.
+          </p>
         ) : (
           <ol className="space-y-2.5">
             {unifiedFeed.map((ev) => (
-              <li key={ev.key} className="rounded-2xl border bg-background/65 p-3.5 text-xs space-y-1">
+              <li
+                key={ev.key}
+                className="rounded-2xl border bg-background/65 p-3.5 text-xs space-y-1"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${ev.badgeTone}`}>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${ev.badgeTone}`}
+                  >
                     {ev.kind === "call" ? (
-                      <PhoneCall className="size-3" />
+                      <PhoneCall className="size-3" aria-hidden="true" />
                     ) : ev.kind === "alert" ? (
-                      <HandHeart className="size-3" />
+                      <HandHeart className="size-3" aria-hidden="true" />
                     ) : (
-                      <ClipboardCheck className="size-3" />
+                      <ClipboardCheck className="size-3" aria-hidden="true" />
                     )}
                     {ev.badge}
                   </span>
-                  <span className="text-[11px] font-semibold text-muted-foreground">
+                  <span className="text-[11px] font-semibold text-muted-foreground tabular-nums">
                     {new Date(ev.at).toLocaleString("es-ES", {
                       day: "numeric",
                       month: "short",

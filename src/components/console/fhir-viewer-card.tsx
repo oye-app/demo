@@ -89,18 +89,24 @@ export function FhirViewerCard({ census }: { census: ConsoleCensusRow[] }) {
             ))}
           </select>
 
-          <div className="inline-flex rounded-xl border bg-secondary p-1 text-xs font-bold">
+          <div
+            role="group"
+            aria-label="Formato de payload"
+            className="inline-flex rounded-xl border bg-secondary p-1 text-xs font-bold"
+          >
             <button
               type="button"
+              aria-pressed={format === "fhir"}
               onClick={() => setFormat("fhir")}
-              className={`min-h-8 rounded-lg px-2.5 py-1 ${format === "fhir" ? "bg-card text-primary shadow-xs" : "text-muted-foreground"}`}
+              className={`min-h-9 rounded-lg px-2.5 py-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${format === "fhir" ? "bg-card text-secondary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
             >
               FHIR R4 Bundle
             </button>
             <button
               type="button"
+              aria-pressed={format === "native"}
               onClick={() => setFormat("native")}
-              className={`min-h-8 rounded-lg px-2.5 py-1 ${format === "native" ? "bg-card text-primary shadow-xs" : "text-muted-foreground"}`}
+              className={`min-h-9 rounded-lg px-2.5 py-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${format === "native" ? "bg-card text-secondary-foreground shadow-xs" : "text-muted-foreground hover:text-foreground"}`}
             >
               Webhook OYE JSON
             </button>
@@ -130,7 +136,12 @@ export function FhirViewerCard({ census }: { census: ConsoleCensusRow[] }) {
         </div>
       </div>
 
-      <pre className="max-h-72 overflow-auto rounded-2xl border bg-slate-950 p-4 font-mono text-[11px] text-slate-100">
+      <pre
+        role="region"
+        tabIndex={0}
+        aria-label={`Payload JSON ${format === "fhir" ? "HL7 FHIR R4" : "Webhook OYE"} de ${row.name}`}
+        className="max-h-72 overflow-auto rounded-2xl border bg-slate-950 p-4 font-mono text-[11px] text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         <code>{jsonText}</code>
       </pre>
     </section>

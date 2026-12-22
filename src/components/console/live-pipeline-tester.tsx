@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 
 type LivePipelineTesterProps = {
@@ -112,7 +113,7 @@ export function LivePipelineTester({
 }: LivePipelineTesterProps) {
   const [mode, setMode] = useState<TesterMode>("analyze");
   const [transcriptText, setTranscriptText] = useState(PRESETS[0]!.transcript);
-  const [inboundPhone, setInboundPhone] = useState("+34678617031");
+  const [inboundPhone, setInboundPhone] = useState("+34600000000");
   const [midCallCategory, setMidCallCategory] = useState("caida");
   const [midCallQuote, setMidCallQuote] = useState("Me he caído al levantarme de la silla");
   const [running, setRunning] = useState(false);
@@ -231,39 +232,48 @@ export function LivePipelineTester({
         setErrorMsg(err instanceof Error ? err.message : "Error ejecutando sandbox en vivo");
       }
     } finally {
-      if (isMountedRef.current) setRunning(false);
+      if (isMountedRef.current && auditAbortRef.current === controller) {
+        auditAbortRef.current = null;
+        setRunning(false);
+      }
     }
   }
 
   return (
-    <div className="min-w-0 rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-3">
+    <div className="min-w-0 rounded-2xl border border-primary/20 bg-secondary/25 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <FlaskConical className="w-4 h-4 shrink-0 text-indigo-700" aria-hidden="true" />
-            <h3 className="text-xs font-extrabold uppercase tracking-wider text-indigo-950">
+            <FlaskConical className="w-4 h-4 shrink-0 text-primary" aria-hidden="true" />
+            <h3 className="text-xs font-extrabold uppercase tracking-wider text-foreground">
               Sandbox Clínico & Voice Tools ElevenLabs en Vivo
             </h3>
           </div>
-          <p className="text-[11px] text-slate-600 mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5 text-pretty">
             Audita los 3 motores reales en Supabase sin alterar base de datos ni disparar
             SMS/alertas reales.
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white border border-indigo-200 text-[10px] font-bold text-indigo-800">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-card border border-primary/20 text-[11px] font-bold text-secondary-foreground">
           <ShieldCheck className="w-3 h-3" aria-hidden="true" /> Solo simulación · Sin escritura DB
         </span>
       </div>
 
       {/* Mode Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="grid w-full grid-cols-1 gap-1 rounded-xl border border-indigo-200 bg-white p-1 text-xs font-bold sm:inline-flex sm:w-auto sm:gap-0">
+        <div
+          role="group"
+          aria-label="Modo de prueba del pipeline clínico"
+          className="grid w-full grid-cols-1 gap-1 rounded-xl border border-border bg-card p-1 text-xs font-bold sm:inline-flex sm:w-auto sm:gap-1"
+        >
           <button
             type="button"
             aria-pressed={mode === "analyze"}
             onClick={() => switchMode("analyze")}
-            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              mode === "analyze" ? "bg-indigo-700 text-white" : "text-slate-700 hover:bg-slate-50"
+            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              mode === "analyze"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-foreground hover:bg-secondary/70"
             }`}
           >
             <FlaskConical className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Post-Llamada
@@ -273,8 +283,10 @@ export function LivePipelineTester({
             type="button"
             aria-pressed={mode === "inbound"}
             onClick={() => switchMode("inbound")}
-            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              mode === "inbound" ? "bg-indigo-700 text-white" : "text-slate-700 hover:bg-slate-50"
+            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              mode === "inbound"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-foreground hover:bg-secondary/70"
             }`}
           >
             <PhoneIncoming className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Entrante 24/7
@@ -284,8 +296,10 @@ export function LivePipelineTester({
             type="button"
             aria-pressed={mode === "midcall"}
             onClick={() => switchMode("midcall")}
-            className={`inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-              mode === "midcall" ? "bg-rose-700 text-white" : "text-slate-700 hover:bg-slate-50"
+            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              mode === "midcall"
+                ? "bg-destructive text-destructive-foreground shadow-xs"
+                : "text-foreground hover:bg-secondary/70"
             }`}
           >
             <ShieldAlert className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> Urgencia
@@ -310,10 +324,10 @@ export function LivePipelineTester({
               .catch(() => {});
           }}
           title={activeEndpointUrl}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-mono text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-[11px] font-mono text-foreground hover:bg-secondary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {copiedUrl ? (
-            <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+            <Check className="w-3.5 h-3.5 text-success" aria-hidden="true" />
           ) : (
             <Copy className="w-3.5 h-3.5" aria-hidden="true" />
           )}
@@ -328,12 +342,17 @@ export function LivePipelineTester({
               <button
                 key={p.id}
                 type="button"
+                aria-pressed={transcriptText === p.transcript}
                 onClick={() => {
                   setTranscriptText(p.transcript);
                   setResult(null);
                   setErrorMsg(null);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-50 border border-indigo-200 text-[11px] font-semibold text-indigo-900 cursor-pointer"
+                className={`min-h-9 px-3 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  transcriptText === p.transcript
+                    ? "border-primary/40 bg-primary/10 text-secondary-foreground"
+                    : "bg-card hover:bg-secondary/60 border-border text-foreground"
+                }`}
               >
                 {p.label}
               </button>
@@ -345,27 +364,36 @@ export function LivePipelineTester({
             rows={4}
             value={transcriptText}
             onChange={(e) => setTranscriptText(e.target.value)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            className="w-full rounded-xl border border-border bg-card px-3 py-2 text-xs font-mono text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
         </>
       ) : publicSafe ? (
-        <div className="rounded-xl border border-indigo-200 bg-white p-3.5 space-y-2.5 text-xs">
+        <div className="rounded-xl border border-primary/20 bg-card p-3.5 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-extrabold text-indigo-950">
+            <span className="font-extrabold text-foreground">
               {mode === "inbound"
                 ? "Contrato Entrante 24/7 (inbound-call-context)"
                 : "Contrato Urgencia Intra-Llamada (<300 ms · mid-call-alert)"}
             </span>
-            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900">
               Protegido por RGPD / Consola
             </span>
           </div>
-          <p className="text-[11px] text-slate-600 leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
             {mode === "inbound"
               ? "Para evitar enumeración pública de teléfonos reales, la prueba en vivo de Caller ID contra la base de mayores (ficha médica, recuerdos y plan de barrio del día) está habilitada dentro de la Consola de Coordinación."
               : "Para proteger contactos de emergencia y evitar consultas anónimas a fichas reales, el simulacro dry_run con lectura de contacto clave se ejecuta dentro de la Consola autenticada."}
           </p>
-          <pre className="max-w-full overflow-x-auto rounded-lg bg-slate-950 p-2.5 text-[10px] text-slate-100">
+          <pre
+            role="region"
+            tabIndex={0}
+            aria-label={
+              mode === "inbound"
+                ? "Ejemplo de contrato JSON inbound-call-context"
+                : "Ejemplo de contrato JSON mid-call-alert"
+            }
+            className="max-w-full overflow-x-auto rounded-lg bg-slate-950 p-2.5 text-[11px] text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             {mode === "inbound"
               ? `POST /functions/v1/inbound-call-context\n{ "caller_id": "+346XXXXXXXX" }\n→ { "matched_senior": true, "latency_ms": <120, "dynamic_variables": { "recurso_barrio_hoy": "..." } }`
               : `POST /functions/v1/mid-call-alert\n{ "person_id": "<uuid>", "category": "caida", "dry_run": true }\n→ { "ok": true, "latency_ms": 210, "agent_containment_script": "Mantén la calma..." }`}
@@ -401,17 +429,17 @@ export function LivePipelineTester({
                   });
                 }
               }}
-              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-[11px] font-bold text-indigo-900 hover:bg-indigo-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold text-secondary-foreground hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
             >
-              <Play className="w-3 h-3" aria-hidden="true" />
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
               Simular respuesta Sandbox
             </button>
-            <a
-              href="/consola"
-              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg bg-indigo-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            <Link
+              to="/consola"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Probar en Consola ONG →
-            </a>
+            </Link>
           </div>
         </div>
       ) : mode === "inbound" ? (
@@ -421,7 +449,7 @@ export function LivePipelineTester({
             aria-label="Teléfono entrante (Caller ID)"
             value={inboundPhone}
             onChange={(e) => setInboundPhone(e.target.value)}
-            placeholder="+34678617031"
+            placeholder="+34600000000"
             className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono text-slate-800"
           />
           <span className="text-[11px] text-slate-500">
@@ -457,12 +485,12 @@ export function LivePipelineTester({
             type="button"
             disabled={running || (mode === "analyze" && !transcriptText.trim())}
             onClick={() => void runLiveAudit()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            className="inline-flex min-h-10 items-center gap-1.5 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground text-xs font-bold shadow-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {running ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <Play className="w-3.5 h-3.5" />
+              <Play className="w-3.5 h-3.5" aria-hidden="true" />
             )}
             {running
               ? "Ejecutando..."
@@ -470,7 +498,7 @@ export function LivePipelineTester({
                 ? "Ejecutar auditoría en vivo"
                 : mode === "inbound"
                   ? "Probar identificación Caller ID"
-                  : "Simular alerta <2s (dry_run)"}
+                  : "Simular alerta <300 ms (dry_run)"}
           </button>
 
           {(mode === "analyze" ? analyzeLatencyMs : liveLatencyMs) !== null && !running && (
@@ -487,7 +515,7 @@ export function LivePipelineTester({
           role="alert"
           className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 flex items-center gap-2"
         >
-          <AlertCircle className="w-4 h-4 shrink-0" />
+          <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       )}
@@ -586,7 +614,7 @@ export function LivePipelineTester({
               {result.motivos_clinicos.map((slug) => (
                 <span
                   key={slug}
-                  className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200"
+                  className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-secondary-foreground border border-primary/20"
                 >
                   #{slug}
                 </span>
@@ -639,7 +667,7 @@ export function LivePipelineTester({
             )}
           </div>
           {inboundResult.dynamic_variables["neighborhood_plan"] && (
-            <p className="text-[11px] text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-lg px-2.5 py-1.5">
+            <p className="text-[11px] text-secondary-foreground bg-primary/10 border border-primary/20 rounded-lg px-2.5 py-1.5">
               <strong>Prescripción social de hoy:</strong>{" "}
               {String(inboundResult.dynamic_variables["neighborhood_plan"])}
             </p>

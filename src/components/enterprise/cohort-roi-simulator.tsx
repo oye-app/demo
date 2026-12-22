@@ -101,7 +101,7 @@ export function CohortRoiSimulator() {
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1.5 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-primary">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-secondary-foreground">
             <Calculator className="size-3.5" aria-hidden="true" />
             Simulador Económico & Operativo de Cohorte
           </div>
@@ -111,43 +111,95 @@ export function CohortRoiSimulator() {
           >
             Calcula el ahorro mensual, la carga humana liberada y el tramo SIP en vivo
           </h2>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Modelado paramétrico construido sobre los costes unitarios reales de OYE (Opt B estándar
-            y Opt C escala ≥ 2.500 mayores). Las cifras de este bloque son una proyección
-            parametrizable para presupuesto de piloto, separada de los datos de pacientes en
-            Consola.
+          <p className="text-xs text-muted-foreground leading-relaxed text-pretty">
+            Modelado paramétrico construido sobre los costes unitarios de OYE (Opt B estándar y Opt
+            C escala ≥ 2.500 mayores). Cifras de proyección para presupuesto de piloto, separadas
+            del consumo real medido en pruebas de producción que mostramos debajo.
           </p>
         </div>
 
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-900">
           <ShieldCheck className="size-3.5" aria-hidden="true" />
           Modelo Paramétrico Transparente
         </span>
       </div>
 
+      {/* Measured Real Telemetry Strip */}
+      <div className="rounded-2xl border border-primary/20 bg-secondary/35 p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
+          <p className="text-xs font-extrabold text-foreground">
+            Consumo real medido en producción (separado del simulador paramétrico)
+          </p>
+          <span className="rounded-full bg-card border px-2.5 py-0.5 text-[11px] font-bold text-secondary-foreground">
+            Media 103 s / llamada · 51,5 min / mes
+          </span>
+        </div>
+        <dl className="grid gap-2.5 sm:grid-cols-3 text-xs">
+          <div className="rounded-xl border bg-card px-3 py-2.5">
+            <dt className="text-[11px] font-semibold text-muted-foreground">
+              IA real (ElevenLabs + GPT-4o)
+            </dt>
+            <dd className="mt-0.5 text-base font-black tabular-nums text-foreground">
+              ~5,08 <span className="text-[11px] font-bold text-muted-foreground">USD/mes</span>
+              <span className="block text-[11px] font-normal text-muted-foreground">
+                4,80 USD voz + 0,28 USD análisis
+              </span>
+            </dd>
+          </div>
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2.5">
+            <dt className="text-[11px] font-semibold text-emerald-900">
+              Total con ruta España +34 EEE
+            </dt>
+            <dd className="mt-0.5 text-base font-black tabular-nums text-emerald-900">
+              ~6,00–7,59 <span className="text-[11px] font-bold">USD/mes</span>
+              <span className="block text-[11px] font-normal text-emerald-900/90">
+                ~5,50–7,30 €/mayor/mes en piloto
+              </span>
+            </dd>
+          </div>
+          <div className="rounded-xl border bg-card px-3 py-2.5">
+            <dt className="text-[11px] font-semibold text-muted-foreground">
+              Total actual con línea +1 prueba
+            </dt>
+            <dd className="mt-0.5 text-base font-black tabular-nums text-foreground">
+              ~14,35 <span className="text-[11px] font-bold text-muted-foreground">USD/mes</span>
+              <span className="block text-[11px] font-normal text-muted-foreground">
+                Para demos hoy antes de activar +34
+              </span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+
       {/* Buyer Presets */}
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {ENTERPRISE_PRESETS.map((preset) => {
-          const isActive = activePresetId === preset.id && seniors === preset.seniors;
+          const isActive =
+            activePresetId === preset.id &&
+            seniors === preset.seniors &&
+            eeaSharePct === preset.eeaSharePct &&
+            greenFilterRatePct === preset.greenFilterRatePct &&
+            baselineKey === preset.baselineKey;
           return (
             <button
               key={preset.id}
               type="button"
+              aria-pressed={isActive}
               onClick={() => applyPreset(preset)}
-              className={`rounded-2xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 ease-out cursor-pointer ${
+              className={`rounded-2xl border p-3.5 text-left transition-[border-color,background-color,box-shadow] duration-150 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 isActive
-                  ? "border-primary bg-primary/6 ring-1 ring-primary/30 shadow-xs"
+                  ? "border-primary bg-primary/8 ring-1 ring-primary/30 shadow-xs"
                   : "bg-background hover:bg-secondary/60"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-secondary-foreground tabular-nums">
                   {preset.seniors.toLocaleString("es-ES")} mayores
                 </span>
-                <Users className="size-3.5 text-muted-foreground" />
+                <Users className="size-3.5 text-muted-foreground" aria-hidden="true" />
               </div>
               <p className="mt-1 text-xs font-extrabold text-foreground">{preset.label}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2">
+              <p className="mt-0.5 text-[11px] text-muted-foreground line-clamp-2 text-pretty">
                 {preset.summary}
               </p>
             </button>
@@ -180,75 +232,78 @@ export function CohortRoiSimulator() {
             Parámetros de tu organización
           </div>
 
-          <label className="block space-y-1 text-xs">
+          <div className="space-y-1 text-xs">
             <div className="flex items-center justify-between font-bold">
-              <span>Mayores en seguimiento diario</span>
-              <span className="font-black text-primary tabular-nums">
+              <label htmlFor="roi-seniors-range">Mayores en seguimiento diario</label>
+              <span className="font-black text-secondary-foreground tabular-nums">
                 {sim.seniors.toLocaleString("es-ES")} personas
               </span>
             </div>
-            <div className="flex h-10 items-center">
-              <input
-                type="range"
-                aria-label="Número de mayores en seguimiento"
-                min={100}
-                max={50000}
-                step={50}
-                value={seniors}
-                onChange={(e) => setSeniors(Number(e.target.value))}
-                className="w-full accent-primary cursor-pointer"
-              />
-            </div>
+            <input
+              id="roi-seniors-range"
+              type="range"
+              min={100}
+              max={50000}
+              step={50}
+              value={seniors}
+              aria-valuetext={`${sim.seniors.toLocaleString("es-ES")} personas`}
+              onChange={(e) => setSeniors(Number(e.target.value))}
+              className="h-10 w-full py-2 accent-primary cursor-pointer"
+            />
             <div className="flex justify-between text-[11px] tabular-nums text-muted-foreground">
               <span>100</span>
               <span>2.500 (salto SIP Opt C)</span>
               <span>50.000</span>
             </div>
-          </label>
+          </div>
 
-          <label className="block space-y-1 text-xs">
+          <div className="space-y-1 text-xs">
             <div className="flex items-center justify-between font-bold">
-              <span>Líneas en España / EEE</span>
+              <label htmlFor="roi-eea-range">Líneas en España / EEE</label>
               <span className="font-black tabular-nums">{sim.eeaSharePct}%</span>
             </div>
-            <div className="flex h-10 items-center">
-              <input
-                type="range"
-                aria-label="Porcentaje de líneas España y Espacio Económico Europeo"
-                min={40}
-                max={100}
-                step={1}
-                value={eeaSharePct}
-                onChange={(e) => setEeaSharePct(Number(e.target.value))}
-                className="w-full accent-primary cursor-pointer"
-              />
-            </div>
-          </label>
+            <input
+              id="roi-eea-range"
+              type="range"
+              min={40}
+              max={100}
+              step={1}
+              value={eeaSharePct}
+              aria-valuetext={`${sim.eeaSharePct}%`}
+              onChange={(e) => setEeaSharePct(Number(e.target.value))}
+              className="h-10 w-full py-2 accent-primary cursor-pointer"
+            />
+          </div>
 
-          <label className="block space-y-1 text-xs">
+          <div className="space-y-1 text-xs">
             <div className="flex items-center justify-between font-bold">
-              <span>Filtro Verde IA automatizado</span>
-              <span className="font-black text-emerald-800 tabular-nums">
+              <label htmlFor="roi-green-range">Filtro Verde IA automatizado</label>
+              <span className="font-black text-emerald-900 tabular-nums">
                 {sim.greenFilterRatePct}%
               </span>
             </div>
-            <div className="flex h-10 items-center">
-              <input
-                type="range"
-                aria-label="Porcentaje de llamadas resueltas automáticamente en verde"
-                min={70}
-                max={92}
-                step={1}
-                value={greenFilterRatePct}
-                onChange={(e) => setGreenFilterRatePct(Number(e.target.value))}
-                className="w-full accent-primary cursor-pointer"
-              />
-            </div>
-          </label>
+            <input
+              id="roi-green-range"
+              type="range"
+              min={70}
+              max={92}
+              step={1}
+              value={greenFilterRatePct}
+              aria-valuetext={`${sim.greenFilterRatePct}%`}
+              onChange={(e) => setGreenFilterRatePct(Number(e.target.value))}
+              className="h-10 w-full py-2 accent-primary cursor-pointer"
+            />
+          </div>
 
           <div className="space-y-1.5 text-xs">
-            <span className="block font-bold">Comparar ahorro frente a:</span>
-            <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
+            <span id="roi-baseline-label" className="block font-bold">
+              Comparar ahorro frente a:
+            </span>
+            <div
+              role="group"
+              aria-labelledby="roi-baseline-label"
+              className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1"
+            >
               {(Object.keys(BASELINE_BENCHMARKS) as BaselineBenchmarkKey[]).map((key) => {
                 const b = BASELINE_BENCHMARKS[key];
                 const selected = baselineKey === key;
@@ -309,10 +364,10 @@ export function CohortRoiSimulator() {
 
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-1">
               <p className="text-[11px] font-bold text-emerald-900">Ahorro Neto Estimado</p>
-              <p className="text-2xl font-black text-emerald-700 tabular-nums">
+              <p className="text-2xl font-black text-emerald-900 tabular-nums">
                 -{sim.savingsPct}%
               </p>
-              <p className="text-[10px] font-bold text-emerald-800 tabular-nums">
+              <p className="text-[11px] font-bold text-emerald-900 tabular-nums">
                 {sim.annualSavingsEur.toLocaleString("es-ES")} €/año vs ref.
               </p>
             </div>
@@ -324,7 +379,7 @@ export function CohortRoiSimulator() {
               <p className="text-2xl font-black text-foreground tabular-nums">
                 {sim.monthlyHumanHoursSaved.toLocaleString("es-ES")} h
               </p>
-              <p className="text-[10px] font-semibold text-primary tabular-nums">
+              <p className="text-[11px] font-semibold text-secondary-foreground tabular-nums">
                 ~{sim.fteEquivalentFreed} jornadas FTE/mes
               </p>
             </div>
@@ -350,23 +405,23 @@ export function CohortRoiSimulator() {
               />
               <div
                 style={{ width: `${100 - sim.greenFilterRatePct}%` }}
-                className="bg-amber-500 transition-[width] duration-300 ease-out"
+                className="bg-amber-600 transition-[width] duration-300 ease-out"
                 title={`Casos prioritarios para coordinación humana: ${100 - sim.greenFilterRatePct}%`}
               />
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2 text-xs">
-              <div className="rounded-xl bg-success/10 px-3 py-2 text-emerald-800 font-bold">
+              <div className="rounded-xl bg-success/10 px-3 py-2 text-emerald-900 font-bold">
                 {sim.dailyAutoResolvedGreen.toLocaleString("es-ES")} llamadas/día cerradas en VERDE
                 por IA
-                <span className="block text-[10px] font-normal text-foreground/75">
+                <span className="block text-[11px] font-normal text-foreground">
                   Resumen automático a familia + serie UCLA-3/GDS-5 guardada sin tocar carga humana.
                 </span>
               </div>
-              <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-amber-800 font-bold">
+              <div className="rounded-xl bg-amber-500/10 px-3 py-2 text-amber-950 font-bold">
                 {sim.dailyHumanPriorityCases.toLocaleString("es-ES")} alertas/día escaladas a Torre
                 de Control SLA
-                <span className="block text-[10px] font-normal text-foreground/75">
+                <span className="block text-[11px] font-normal text-foreground">
                   Priorizadas con reloj 30/60m, radar de riesgo, despacho vecinal y recurso de
                   barrio.
                 </span>
@@ -383,21 +438,21 @@ export function CohortRoiSimulator() {
               <button
                 type="button"
                 onClick={handleCopyProposal}
-                className="inline-flex items-center gap-1.5 rounded-xl border bg-card px-3.5 py-2 text-xs font-bold text-foreground hover:bg-secondary cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border bg-card px-3.5 py-2 text-xs font-bold text-foreground transition-colors hover:bg-secondary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {copiedProposal ? (
-                  <Check className="size-3.5 text-emerald-600" />
+                  <Check className="size-3.5 text-emerald-700" aria-hidden="true" />
                 ) : (
-                  <Copy className="size-3.5" />
+                  <Copy className="size-3.5" aria-hidden="true" />
                 )}
                 {copiedProposal ? "Propuesta copiada" : "Copiar propuesta (.md)"}
               </button>
               <button
                 type="button"
                 onClick={handleDownloadProposal}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-extrabold text-primary-foreground hover:bg-primary/90 cursor-pointer"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-extrabold text-primary-foreground transition-colors hover:bg-primary/90 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <Download className="size-3.5" />
+                <Download className="size-3.5" aria-hidden="true" />
                 Descargar Dossier Piloto
               </button>
             </div>

@@ -93,16 +93,16 @@ export function ClinicalTrajectoryChart({
         {/* Baseline vs Latest Delta Tiles */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 text-xs">
           <div className="rounded-2xl border bg-background/70 p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
               Línea base inicial
             </span>
-            <span className="text-lg font-black">{series.baselineAvgPct ?? "—"}%</span>
+            <span className="text-lg font-black tabular-nums">{series.baselineAvgPct ?? "—"}%</span>
           </div>
           <div className="rounded-2xl border bg-background/70 p-3">
-            <span className="block text-[10px] font-semibold text-muted-foreground">
+            <span className="block text-[11px] font-semibold text-muted-foreground">
               Última llamada
             </span>
-            <span className="text-lg font-black">{series.latestPct ?? "—"}%</span>
+            <span className="text-lg font-black tabular-nums">{series.latestPct ?? "—"}%</span>
           </div>
           <div className="rounded-2xl border bg-background/70 p-3">
             <span className="block text-[10px] font-semibold text-muted-foreground">
@@ -188,7 +188,7 @@ export function ClinicalTrajectoryChart({
             <path
               d={globalPath}
               fill="none"
-              stroke="hsl(var(--primary))"
+              stroke="var(--primary)"
               strokeWidth={2.8}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -198,8 +198,8 @@ export function ClinicalTrajectoryChart({
               <path
                 d={lexicalPath}
                 fill="none"
-                stroke="#f59e0b"
-                strokeWidth={2}
+                stroke="#b45309"
+                strokeWidth={2.2}
                 strokeDasharray="4 3"
                 strokeLinecap="round"
               />
@@ -210,20 +210,20 @@ export function ClinicalTrajectoryChart({
               const cy = toY(p.globalPct);
               const color =
                 p.nivelAlerta === "ROJO"
-                  ? "#dc2626"
+                  ? "#b91c1c"
                   : p.nivelAlerta === "AMARILLO"
-                    ? "#d97706"
-                    : "#16a34a";
+                    ? "#b45309"
+                    : "#15803d";
               return (
                 <g key={p.id}>
-                  <circle cx={cx} cy={cy} r={5} fill={color} stroke="white" strokeWidth={1.8}>
+                  <circle cx={cx} cy={cy} r={5.5} fill={color} stroke="white" strokeWidth={1.8}>
                     <title>{`${p.fullDate}: ${p.globalPct}% (${p.nivelAlerta})`}</title>
                   </circle>
                   <text
                     x={cx}
                     y={H - 4}
                     textAnchor="middle"
-                    fontSize="9.5"
+                    fontSize="10"
                     className="fill-muted-foreground"
                   >
                     {p.dateLabel}
@@ -233,6 +233,27 @@ export function ClinicalTrajectoryChart({
             })}
           </svg>
         </div>
+        <table className="sr-only">
+          <caption>Datos de evolución clínica de {seniorName}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Bienestar Global</th>
+              <th scope="col">Riqueza Léxica</th>
+              <th scope="col">Nivel de alerta</th>
+            </tr>
+          </thead>
+          <tbody>
+            {series.points.map((p) => (
+              <tr key={`sr-${p.id}`}>
+                <td>{p.fullDate}</td>
+                <td>{p.globalPct}%</td>
+                <td>{p.lexicalPct !== null ? `${p.lexicalPct}%` : "Sin dato"}</td>
+                <td>{p.nivelAlerta}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </section>
 
       {/* Life Story & Verbatim Memory Capsule (TapestryAI / Famileo style) */}
@@ -282,14 +303,14 @@ export function ClinicalTrajectoryChart({
                     {q.motivosClinicos.map((slug) => (
                       <span
                         key={slug}
-                        className="rounded-full bg-background px-2 py-0.5 text-[10px] font-bold text-slate-600 border"
+                        className="rounded-full bg-background px-2 py-0.5 text-[11px] font-bold text-foreground/80 border"
                       >
                         #{slug}
                       </span>
                     ))}
                   </div>
                 )}
-                <p className="text-[10px] font-bold text-muted-foreground">
+                <p className="text-[11px] font-bold text-muted-foreground">
                   {q.dateLabel} · Nivel {q.alertLevel}
                 </p>
               </blockquote>
